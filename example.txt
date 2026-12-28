@@ -1,0 +1,50 @@
+<!-- CUSTOM 3D SVG SPECIFICATION & EXAMPLE -->
+<!-- Pure declarative 3D SVG markup without HTML wrappers -->
+
+<svg3d version="1.0" width="600" height="500" viewBox="-300 -250 600 500" focal-length="400">
+
+  <!-- 1. <defs>: Reusable 3D Materials, Gradients, and Lighting -->
+  <defs>
+    <light id="mainLight" type="directional" x="150" y="-200" z="-150" intensity="1.0" color="#ffffff" />
+    <linearGradient id="pyramidGrad" x1="0%" y1="0%" z1="0%" x2="0%" y2="100%" z2="0%">
+      <stop offset="0%" stop-color="#60a5fa" />
+      <stop offset="100%" stop-color="#1e3a8a" />
+    </linearGradient>
+  </defs>
+
+  <!-- 2. <g>: 3D Group with 3D Transformations (translate, rotate, scale) -->
+  <g id="pyramid-assembly" transform="translate3d(0, 0, 0) rotate3d(0, 25, 0)">
+
+    <!-- 3. <polygon>: Closed 3D Shapes using x,y,z coordinate triplets -->
+    <polygon points="-80,60,-80  80,60,-80  80,60,80  -80,60,80" fill="#334155" stroke="#64748b" />
+    <polygon points="-80,60,-80  80,60,-80  0,-90,0" fill="url(#pyramidGrad)" stroke="#93c5fd" opacity="0.85" />
+    <polygon points="80,60,-80   80,60,80   0,-90,0" fill="#2563eb" stroke="#93c5fd" opacity="0.85" />
+    <polygon points="80,60,80   -80,60,80   0,-90,0" fill="#1d4ed8" stroke="#93c5fd" opacity="0.85" />
+    <polygon points="-80,60,80  -80,60,-80  0,-90,0" fill="#1e40af" stroke="#93c5fd" opacity="0.85" />
+
+  </g>
+
+  <!-- 4. <rect>: 3D Plane positioned at (x, y, z) along the XZ plane -->
+  <rect x="-40" y="90" z="-40" width="80" height="80" plane="xz" fill="#10b981" fill-opacity="0.4" stroke="#10b981" />
+
+  <!-- 5. <line>: 3D Coordinate Axes using (x1, y1, z1) to (x2, y2, z2) -->
+  <line x1="-130" y1="0" z1="0" x2="130" y2="0" z2="0" stroke="#ef4444" stroke-width="2" />
+  <line x1="0" y1="-130" z1="0" x2="0" y2="130" z2="0" stroke="#22c55e" stroke-width="2" />
+  <line x1="0" y1="0" z1="-130" x2="0" y2="0" z2="130" stroke="#3b82f6" stroke-width="2" />
+
+  <!-- 6. <polyline>: Open 3D Multi-Segment Line -->
+  <polyline points="-100,-50,-50  -110,-20,0  -90,10,50  -100,40,0" fill="none" stroke="#f59e0b" stroke-width="3" />
+
+  <!-- 7. <path>: 3D Cubic Bezier Curve (M = Move, C = Cubic Bezier in x,y,z) -->
+  <path d="M -80,-60,0 C -80,-160,-80 80,-160,80 80,-60,0" fill="none" stroke="#ec4899" stroke-width="3" />
+
+  <!-- 8. <circle> & <ellipse>: 3D Spherical Nodes & Tilted Rings -->
+  <circle cx="0" cy="-90" z="0" r="8" fill="#facc15" />
+  <ellipse cx="0" cy="0" z="0" rx="120" ry="40" plane="xz" fill="none" stroke="#a855f7" stroke-dasharray="4 4" />
+
+  <!-- 9. <text>: 3D Anchored Labels -->
+  <text x="0" y="-108" z="0" fill="#fef08a" font-size="14" text-anchor="middle">Apex (0, -90, 0)</text>
+  <text x="140" y="5" z="0" fill="#fca5a5" font-size="12">X-Axis</text>
+  <text x="0" y="5" z="140" fill="#93c5fd" font-size="12">Z-Axis</text>
+
+</svg3d>

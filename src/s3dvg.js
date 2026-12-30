@@ -611,6 +611,55 @@ class S3DVG extends HTMLElement {
         pushFace(face.map(i=>vertices[i]),node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("pivotable"),node);
       }
     });
+    // Procedural mathematical curves: evaluate x(t), y(t), z(t) and
+    // feed the sampled 3D points through the same projection pipeline as lines.
+    this.querySelectorAll("s3d-math").forEach(node=>{
+      const mode=(node.getAttribute("mode")||"curve").toLowerCase();
+      if(mode!=="curve")return;
+      const range=(node.getAttribute("t-range")||"0 6.283185307179586").trim().split(/[ ,]+/).map(Number);
+      if(range.length!==2||!range.every(Number.isFinite)||range[0]===range[1]){
+        this._diag("warn","Invalid s3d-math t-range",{range:node.getAttribute("t-range")});
+        return;
+      }
+      const steps=Math.round(clamp(num(node,"steps",100),2,5000));
+      const expressions=["x","y","z"].map(axis=>node.getAttribute(axis)||"0");
+      let evaluators;
+      try{
+        evaluators=expressions.map(expression=>new Function("t","Math",'"use strict"; return ('+expression+');'));
+      }catch(error){
+        this._diag("error","Invalid s3d-math expression",{expressions,error:String(error)});
+        return;
+      }
+      const points=[];
+      try{
+        for(let i=0;i<=steps;i++){
+          const t=range[0]+(range[1]-range[0])*i/steps;
+          const values=evaluators.map(evaluate=>Number(evaluate(t,Math)));
+          if(!values.every(Number.isFinite))throw new Error("Expression returned a non-finite coordinate");
+          points.push({x:values[0],y:values[1],z:values[2]});
+        }
+      }catch(error){
+        this._diag("error","s3d-math evaluation failed",{expressions,error:String(error)});
+        return;
+      }
+      const chain=[];
+      for(let parent=node;parent&&parent!==this;parent=parent.parentElement)if(parent.matches("pivotable, group"))chain.unshift(parent);
+      const world=points.map(point=>{
+        let p={...point};
+        for(const parent of chain){
+          const pivot=parent.tagName.toLowerCase()==="pivotable";
+          const rotation=pivot?[num(parent,"rotate-x"),num(parent,"rotate-y"),num(parent,"rotate-z")]:(parent.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+          const translation=pivot?[num(parent,"x"),num(parent,"y"),num(parent,"z")]:(parent.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+          p=rotate(p,rad(rotation[0]||0),rad(rotation[1]||0),rad(rotation[2]||0));
+          p={x:p.x+(translation[0]||0),y:p.y+(translation[1]||0),z:p.z+(translation[2]||0)};
+        }
+        return rotate(p,this.rotation.x,this.rotation.y,this.rotation.z);
+      });
+      const center=world.reduce((sum,p)=>({x:sum.x+p.x/world.length,y:sum.y+p.y/world.length,z:sum.z+p.z/world.length}),{x:0,y:0,z:0});
+      const view=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
+      const depth=(center.x-this.camera.x)*-view.x+(center.y-this.camera.y)*-view.y+(center.z-this.camera.z)*-view.z;
+      objects.push({isLine:true,vertices:world,stroke:node.getAttribute("stroke")||"#f472b6",strokeWidth:num(node,"stroke-width",2),opacity:num(node,"opacity",1),depth});
+    });
     this.querySelectorAll("line, polyline").forEach(node=>{
       const tag=node.tagName.toLowerCase(),points=[];
       if(tag==="line"){

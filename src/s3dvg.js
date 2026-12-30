@@ -967,7 +967,7 @@ class S3DVG extends HTMLElement {
           const triangles=Array.from({length:Math.max(0,item.vertices.length-2)},(_,i)=>[0,i+1,i+2]);
           for(const indices of triangles){
             const uv=indices.map(index=>({...item.texture.uv[index]}));
-            for(let i=1;i<3;i++){while(uv[i].u-uv[0].u>.5)uv[i].u-=1;while(uv[i].u-uv[0].u<-.5)uv[i].u+=1;}
+            if(item.texture.shapeType==="sphere"){for(let i=1;i<3;i++){while(uv[i].u-uv[0].u>.5)uv[i].u-=1;while(uv[i].u-uv[0].u<-.5)uv[i].u+=1;}}
             const src=uv.map(p=>({x:p.u*iw,y:p.v*ih})),dst=indices.map(index=>pts[index]);
             const dx1=src[1].x-src[0].x,dy1=src[1].y-src[0].y,dx2=src[2].x-src[0].x,dy2=src[2].y-src[0].y;
             const det=dx1*dy2-dx2*dy1;if(Math.abs(det)<1e-8)continue;

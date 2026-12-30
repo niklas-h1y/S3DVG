@@ -465,21 +465,38 @@ class S3DVG extends HTMLElement {
       dir:normalize({x:num(l,"x",-1),y:num(l,"y",-1),z:num(l,"z",1)}),
       intensity:num(l,"intensity",.8)
     }));
-    const sourceContextCache=new WeakMap();
+    const sourceContextCache=new WeakMap(),sourceSettingsCache=new WeakMap();
+    const globalRotate=makeRotator(this.rotation.x,this.rotation.y,this.rotation.z);
     const pushFace=(vertices,fill,stroke,opacity=1,owner=null,source=null)=>{
       if(vertices.length<3)return;
       const localNormal=normalize(cross(sub(vertices[1],vertices[0]),sub(vertices[2],vertices[0])));
-      const sourceId=source?.getAttribute?.("id")||"";
-      const imageMatch=imageTexturesEnabled&&source
-        ?(imageNodeByTarget.get(sourceId)||null)
-        :null;
-      const imageNode=imageMatch?.image||(imageTexturesEnabled?source?.querySelector?.(":scope > s3d-image"):null);
-      const imageSide=(imageNode?.getAttribute("side")||"all").toLowerCase();
-      const textureSide=imageTexturesEnabled?[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0]:null;
-      const imageSrc=imageNode?.getAttribute("src")?.trim()||"";
-      const imageNodeIndex=imageMatch?.index??(imageNode?imageNodes.indexOf(imageNode):-1);
-      const texture=imageNode&&imageSrc&&imageNodeIndex>=0&&(imageSide==="all"||imageSide===textureSide)
-        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),groupKey:`${imageNodeIndex}:${textureSide}`,side:textureSide}
+      const settingsKey=source||owner||this;
+      let settings=sourceSettingsCache.get(settingsKey);
+      if(!settings){
+        const sourceId=source?.getAttribute?.("id")||"";
+        const imageMatch=imageTexturesEnabled&&source?(imageNodeByTarget.get(sourceId)||null):null;
+        const imageNode=imageMatch?.image||(imageTexturesEnabled?source?.querySelector?.(":scope > s3d-image"):null);
+        const imageNodeIndex=imageMatch?.index??(imageNode?imageNodes.indexOf(imageNode):-1);
+        const culling=source?.closest("culling")||this.querySelector(":scope > culling");
+        const wireframe=source?.closest("wireframe")||this.querySelector(":scope > wireframe");
+        const material=source?.closest("material")||this.querySelector(":scope > material");
+        settings={
+          imageSide:(imageNode?.getAttribute("side")||"all").toLowerCase(),
+          imageSrc:imageNode?.getAttribute("src")?.trim()||"",
+          imageIndex:imageNodeIndex,imageFit:imageNode?.getAttribute("fit")||"cover",
+          imageOpacity:imageNode?num(imageNode,"opacity",1):1,
+          cullingEnabled:culling?culling.getAttribute("enabled")!=="false":true,
+          wireframe,material,shading:material?.getAttribute("shading")||"flat",
+          backFill:material?.getAttribute("back-fill"),
+          specular:Math.max(0,num(material||source||this,"specular",0)),
+          shininess:Math.max(1,num(material||source||this,"shininess",32)),
+          filter:source?.getAttribute("filter")||null
+        };
+        sourceSettingsCache.set(settingsKey,settings);
+      }
+      const textureSide=[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0];
+      const texture=settings.imageSrc&&settings.imageIndex>=0&&(settings.imageSide==="all"||settings.imageSide===textureSide)
+        ?{src:settings.imageSrc,fit:settings.imageFit,opacity:settings.imageOpacity,groupKey:`${settings.imageIndex}:${textureSide}`,side:textureSide}
         :null;
       if(owner) {
         const cacheKey=source||owner;
@@ -500,19 +517,13 @@ class S3DVG extends HTMLElement {
         }
         vertices=vertices.map(transform);
       }
-      const globalRotate=makeRotator(this.rotation.x,this.rotation.y,this.rotation.z);
       const world=vertices.map(globalRotate);
       const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));
       const center=world.reduce((a,p)=>({x:a.x+p.x/vertices.length,y:a.y+p.y/vertices.length,z:a.z+p.z/vertices.length}),{x:0,y:0,z:0});
-      const toCamera=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
-      const facing=n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z;
-      const culling=source?.closest("culling")||this.querySelector(":scope > culling");
-      const cullingEnabled=culling ? culling.getAttribute("enabled")!=="false" : true;
-      const wireframe=source?.closest("wireframe")||this.querySelector(":scope > wireframe");
-      if(cullingEnabled&&facing<=0&&!wireframe)return;
-      const material=source?.closest("material")||this.querySelector(":scope > material");
-      const shading=material?.getAttribute("shading")||"flat";
-      const backFill=material?.getAttribute("back-fill");
+      const cameraDelta={x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z};
+      const facing=n.x*cameraDelta.x+n.y*cameraDelta.y+n.z*cameraDelta.z;
+      const wireframe=settings.wireframe,material=settings.material,shading=settings.shading,backFill=settings.backFill;
+      if(settings.cullingEnabled&&facing<=0&&!wireframe)return;
       if(facing<0&&backFill)fill=backFill;
       const normal=facing<0?{x:-n.x,y:-n.y,z:-n.z}:n;
       let lit=shading==="unlit"?1:ambient;
@@ -520,10 +531,11 @@ class S3DVG extends HTMLElement {
         for(const l of lightData){
           const diffuse=Math.max(0,normal.x*l.dir.x+normal.y*l.dir.y+normal.z*l.dir.z);
           lit+=diffuse*l.intensity;
-          const specular=Math.max(0,num(material||source||this,"specular",0));
+          const specular=settings.specular;
           if(specular>0){
+            const toCamera=normalize(cameraDelta);
             const halfVector=normalize({x:l.dir.x+toCamera.x,y:l.dir.y+toCamera.y,z:l.dir.z+toCamera.z});
-            const shine=Math.pow(Math.max(0,normal.x*halfVector.x+normal.y*halfVector.y+normal.z*halfVector.z),Math.max(1,num(material||source||this,"shininess",32)));
+            const shine=Math.pow(Math.max(0,normal.x*halfVector.x+normal.y*halfVector.y+normal.z*halfVector.z),settings.shininess);
             lit+=specular*shine*l.intensity;
           }
         }
@@ -537,7 +549,7 @@ class S3DVG extends HTMLElement {
         stroke:isWireframe?(wireframe.getAttribute("stroke")||"#94a3b8"):stroke,
         dash:isWireframe&&facing<=0?(wireframe.getAttribute("back-dash")||"4 3"):null,
         opacity:isWireframe?num(wireframe,"opacity",opacity):opacity,
-        depth:center.z,owner,filter:source?.getAttribute("filter")||null,texture:(isWireframe&&facing<=0)?null:texture
+        depth:center.z,owner,filter:settings.filter,texture:(isWireframe&&facing<=0)?null:texture
       });
     };
     this.querySelectorAll("mesh").forEach(node=>{

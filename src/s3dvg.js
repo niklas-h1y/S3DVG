@@ -230,7 +230,7 @@ class S3DVG extends HTMLElement {
       const owner=ownerFromEvent(e);
       if(this._pointers.size===0){
         const camera=this.querySelector("s3d-camera");
-        const orbit=!owner&&camera?.getAttribute("orbit")==="true";
+        const orbit=camera?.getAttribute("orbit")==="true";
         if(!orbit&&(!owner || owner.getAttribute("enabled")!=="true"))return;
         this._activeOwner=orbit?null:owner;
       } else if(!this._activeOwner || e.target!==this.svg && !owner) {
@@ -384,7 +384,7 @@ class S3DVG extends HTMLElement {
     } else if(attribute==="vertices"){
       target.setAttribute(attribute,value);
     } else if([
-      "rotate-x","rotate-y","rotate-z","x","y","z","opacity","vertices",
+      "rotate-x","rotate-y","rotate-z","x","y","z","opacity",
       "radius","width","height","depth","segments","bottom-radius","top-radius",
       "major-radius","minor-radius","tube-segments","divisions","bevel","bevel-segments"
     ].includes(attribute)){

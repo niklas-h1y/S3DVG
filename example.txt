@@ -18,9 +18,9 @@
 <body>
 <main>
   <h1>S3DVG — live example</h1>
-  <p>Drag the scene to rotate it. Use the mouse wheel or pinch to zoom. This focused texture test contains only three textured shapes and no continuous animation, so rendering cost is easier to isolate. Image textures can be attached to shapes by ID using <code>&lt;s3d-image target="#shape-id"&gt;</code>.</p>
+  <p>Drag the scene to rotate it. Use the mouse wheel or pinch to zoom. This performance baseline disables image rendering while keeping the three image declarations in the markup. Compare its frame rate first; image textures can be enabled with image-textures="true". Images can be attached to shapes by ID using <code>&lt;s3d-image target="#shape-id"&gt;</code>.</p>
 
-  <s3d-vg width="960" height="720" background="#0b1020">
+  <s3d-vg width="960" height="720" background="#0b1020" image-textures="false">
     <s3d-camera x="0" y="-35" z="650" fov="48" orbit="true" look-at="0 0 0"></s3d-camera>
 
     <defs>
@@ -34,7 +34,7 @@
     <light type="directional" x="-1" y="-1" z="1" intensity="0.8"></light>
     <material shading="flat" specular="0.2" shininess="30"></material>
 
-    <!-- Attach images to any supported shape by matching its id. -->
+    <!-- Texture examples are retained below but disabled for this performance baseline. -->
     <s3d-image target="#photo-cube" src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=800&q=80" side="all" fit="cover"></s3d-image>
     <s3d-image target="#photo-sphere" src="https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=800&q=80" side="all" fit="cover"></s3d-image>
     <s3d-image target="#photo-mesh" src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=80" side="front" fit="cover"></s3d-image>

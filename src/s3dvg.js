@@ -440,6 +440,8 @@ class S3DVG extends HTMLElement {
     const imageNodeByTarget=new Map(imageNodes
       .map((image,index)=>[(image.getAttribute("target")||"").trim().replace(/^#/,""),{image,index}])
       .filter(([target])=>target!==""));
+    const textureShapeIds=new WeakMap();
+    let nextTextureShapeId=0;
     const ambient=[...this.querySelectorAll("light[type='ambient']")]
       .reduce((s,l)=>s+num(l,"intensity",.25),0);
     const directional=[...this.querySelectorAll("light[type='directional']")];
@@ -460,8 +462,13 @@ class S3DVG extends HTMLElement {
       const textureSide=imageTexturesEnabled?[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0]:null;
       const imageSrc=imageNode?.getAttribute("src")?.trim()||"";
       const imageNodeIndex=imageMatch?.index??(imageNode?imageNodes.indexOf(imageNode):-1);
+      let textureShapeId="";
+      if(source&&imageNode){
+        if(!textureShapeIds.has(source))textureShapeIds.set(source,nextTextureShapeId++);
+        textureShapeId=textureShapeIds.get(source);
+      }
       const texture=imageNode&&imageSrc&&imageNodeIndex>=0&&(imageSide==="all"||imageSide===textureSide)
-        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),groupKey:`${imageNodeIndex}:${textureSide}`,side:textureSide}
+        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),groupKey:`${imageNodeIndex}:${textureShapeId}:${textureSide}`,side:textureSide}
         :null;
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.
@@ -779,8 +786,7 @@ class S3DVG extends HTMLElement {
     const output=document.createDocumentFragment();
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
     const defs=el("defs");
-    const imageIds=new Map();
-    let textureIndex=0;
+    const textureGroups=new Map();
     this._dragOwners=[];
     for(const item of faces){
       if(item.isLine){
@@ -811,57 +817,55 @@ class S3DVG extends HTMLElement {
       const polygon=el("polygon",attrs);
       output.append(polygon);
       if(!item.texture?.src)continue;
+      const key=item.texture.groupKey||item.texture.src;
+      let group=textureGroups.get(key);
+      if(!group){
+        group={src:item.texture.src,fit:item.texture.fit,opacity:item.texture.opacity,polygons:[],points:[]};
+        textureGroups.set(key,group);
+      }
+      group.polygons.push(polygon);
+      group.points.push(...pts);
+    }
 
-      // Keep one external SVG image per source URL. Each face gets its own
-      // clip path and <use>, so separate faces never share a stretched atlas.
-      const src=item.texture.src;
-      let preload=this._imagePreloads.get(src);
+    // One SVG pattern per shape-side, not one clip path and image-use per
+    // triangle. Every face in the group shares the same screen-space texture.
+    let textureIndex=0;
+    for(const group of textureGroups.values()){
+      let preload=this._imagePreloads.get(group.src);
       if(!preload){
         preload=new Image();
         preload.decoding="async";
-        this._imagePreloads.set(src,preload);
+        this._imagePreloads.set(group.src,preload);
         preload.onload=()=>this._scheduleRender();
-        preload.onerror=()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src},bubbles:true}));
-        preload.src=src;
+        preload.onerror=()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:group.src},bubbles:true}));
+        preload.src=group.src;
       }
       if(!preload.complete||!preload.naturalWidth)continue;
-
-      let imageId=imageIds.get(src);
-      if(!imageId){
-        imageId=`s3dvg-image-source-${textureIndex++}`;
-        imageIds.set(src,imageId);
-        const sourceImage=el("image",{id:imageId,x:0,y:0,width:preload.naturalWidth,height:preload.naturalHeight,preserveAspectRatio:"none"});
-        sourceImage.setAttribute("href",src);
-        sourceImage.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",src);
-        defs.append(sourceImage);
-        if(!preload._s3dvgLoadEventSent){
-          preload._s3dvgLoadEventSent=true;
-          this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src},bubbles:true}));
-        }
+      if(!preload._s3dvgLoadEventSent){
+        preload._s3dvgLoadEventSent=true;
+        this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src:group.src},bubbles:true}));
       }
-
-      const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+      const xs=group.points.map(p=>p.x),ys=group.points.map(p=>p.y);
       const x=Math.min(...xs),y=Math.min(...ys);
       const bw=Math.max(1,Math.max(...xs)-x),bh=Math.max(1,Math.max(...ys)-y);
       const iw=preload.naturalWidth,ih=preload.naturalHeight;
-      const fit=item.texture.fit||"cover";
       let sx,sy,tx=x,ty=y;
-      if(fit==="stretch"){
+      if(group.fit==="stretch"){
         sx=bw/iw;sy=bh/ih;
       }else{
-        const scale=fit==="contain"?Math.min(bw/iw,bh/ih):Math.max(bw/iw,bh/ih);
+        const scale=group.fit==="contain"?Math.min(bw/iw,bh/ih):Math.max(bw/iw,bh/ih);
         sx=sy=scale;
         tx+=(bw-iw*scale)/2;
         ty+=(bh-ih*scale)/2;
       }
-      const clipId=`s3dvg-face-clip-${textureIndex++}`;
-      const clip=el("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});
-      clip.append(el("polygon",{points:pointString}));
-      defs.append(clip);
-      const use=el("use",{transform:`translate(${tx} ${ty}) scale(${sx} ${sy})`,"clip-path":`url(#${clipId})`,opacity:item.texture.opacity??1,"pointer-events":"none"});
-      use.setAttribute("href",`#${imageId}`);
-      use.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",`#${imageId}`);
-      output.append(use);
+      const patternId=`s3dvg-texture-${textureIndex++}`;
+      const pattern=el("pattern",{id:patternId,patternUnits:"userSpaceOnUse",patternContentUnits:"userSpaceOnUse",x,y,width:bw,height:bh});
+      const image=el("image",{x:tx,y:ty,width:iw*sx,height:ih*sy,opacity:group.opacity,preserveAspectRatio:"none"});
+      image.setAttribute("href",group.src);
+      image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",group.src);
+      pattern.append(image);
+      defs.append(pattern);
+      for(const polygon of group.polygons)polygon.setAttribute("fill",`url(#${patternId})`);
     }
     if(defs.childNodes.length)this.svg.append(defs);
     this.svg.append(output);

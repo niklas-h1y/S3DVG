@@ -271,8 +271,11 @@ class S3DVG extends HTMLElement {
           for(let i=0;i<raw.length;i++){
             const next=(i+1)%raw.length;
             // Hide internal segment strokes so multi-segment bevels read as one surface.
-            pushFace([previousFront[i],previousFront[next],nextFront[next],nextFront[i]],fill,"none",opacity,owner,node);
-            pushFace([previousBack[next],previousBack[i],nextBack[i],nextBack[next]],fill,"none",opacity,owner,node);
+            // Reverse the front bevel winding so its normal points out of the
+            // front-facing surface; backface culling otherwise drops this band.
+            pushFace([nextFront[i],nextFront[next],previousFront[next],previousFront[i]],fill,"none",opacity,owner,node);
+            // The rear bevel uses the opposite-facing winding.
+            pushFace([nextBack[next],nextBack[i],previousBack[i],previousBack[next]],fill,"none",opacity,owner,node);
           }
           previousFront=nextFront;
           previousBack=nextBack;

@@ -34,7 +34,7 @@
     <light type="directional" x="-1" y="-1" z="1" intensity="0.8"></light>
     <material shading="flat" specular="0.2" shininess="30"></material>
 
-    <!-- Texture examples are retained below but disabled for this performance baseline. -->
+    <!-- Images are batched by shape and side to reduce SVG element count. -->
     <s3d-image target="#photo-cube" src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=800&q=80" side="all" fit="cover"></s3d-image>
     <s3d-image target="#photo-sphere" src="https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=800&q=80" side="all" fit="cover"></s3d-image>
     <s3d-image target="#photo-mesh" src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=80" side="front" fit="cover"></s3d-image>

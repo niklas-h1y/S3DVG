@@ -1077,6 +1077,16 @@ class S3DVG extends HTMLElement {
     if(frame.c.projection==="orthographic")return {x:w/2+x,y:h/2+y};
     return {x:w/2+x*frame.focal/depth,y:h/2+y*frame.focal/depth};
   }
+  _outsideViewport(points,w,h,padding=2) {
+    if(!Array.isArray(points)||points.length===0||points.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)))return false;
+    // A primitive can be rejected only when every projected vertex lies
+    // beyond the same viewport plane. This is conservative for polygons
+    // and polylines, including those that partially cross the viewport.
+    return points.every(p=>p.x < -padding) ||
+      points.every(p=>p.x > w+padding) ||
+      points.every(p=>p.y < -padding) ||
+      points.every(p=>p.y > h+padding);
+  }
   _renderFailureOverlay(error) {
     const debug=this.querySelector(":scope > debug");
     if(!debug || debug.getAttribute("enabled")==="false" || !this.svg)return;
@@ -1170,16 +1180,20 @@ class S3DVG extends HTMLElement {
     const textureGroups=new Map();
     let textureIndex=0;
     this._dragOwners=[];
+    this._lastFrustumCulled=0;
     for(const item of faces){
       if(item.isLine){
         const pts=item.vertices.map(p=>this._project(p,w,h,projection));
         if(pts.some(p=>!p))continue;
+        if(this._outsideViewport(pts,w,h)){this._lastFrustumCulled++;continue;}
         output.append(acquire("polyline",{points:pts.map(p=>p.x.toFixed(2)+","+p.y.toFixed(2)).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"}));
         continue;
       }
       if(item.isText){
         const screen=this._project(item.point,w,h,projection);
         if(!screen)continue;
+        const textPadding=Math.max(2,Number(item.size)||24);
+        if(screen.x < -textPadding || screen.x > w+textPadding || screen.y < -textPadding || screen.y > h+textPadding){this._lastFrustumCulled++;continue;}
         const label=acquire("text",{x:screen.x,y:screen.y,fill:item.fill,"font-size":item.size,"text-anchor":item.anchor,"dominant-baseline":"middle","pointer-events":"none"});
         label.textContent=item.text;
         output.append(label);
@@ -1187,6 +1201,7 @@ class S3DVG extends HTMLElement {
       }
       const pts=item.vertices.map(p=>this._project(p,w,h,projection));
       if(pts.some(p=>!p))continue;
+      if(this._outsideViewport(pts,w,h)){this._lastFrustumCulled++;continue;}
       const pointString=pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
       const attrs={points:pointString,fill:item.fill,stroke:item.stroke==="seamless"?item.fill:item.stroke,"stroke-width":item.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:item.opacity};
       if(item.filter)attrs.filter=item.filter;

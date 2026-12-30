@@ -459,7 +459,11 @@ class S3DVG extends HTMLElement {
         :null;
       const imageNode=imageMatch?.image||(imageTexturesEnabled?source?.querySelector?.(":scope > s3d-image"):null);
       const imageSide=(imageNode?.getAttribute("side")||"all").toLowerCase();
-      const textureSide=imageTexturesEnabled?[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0]:null;
+      const shapeType=(source?.localName||source?.tagName||"").toLowerCase();
+      const dominantTextureSide=imageTexturesEnabled?[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0]:null;
+      // A sphere is one continuous curved surface, not six planar sides.
+      // Keep all of its visible triangles in one projected texture group.
+      const textureSide=shapeType==="sphere"&&imageSide==="all"?"all":dominantTextureSide;
       const imageSrc=imageNode?.getAttribute("src")?.trim()||"";
       const imageNodeIndex=imageMatch?.index??(imageNode?imageNodes.indexOf(imageNode):-1);
       let textureShapeId="";
@@ -468,7 +472,7 @@ class S3DVG extends HTMLElement {
         textureShapeId=textureShapeIds.get(source);
       }
       const texture=imageNode&&imageSrc&&imageNodeIndex>=0&&(imageSide==="all"||imageSide===textureSide)
-        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),shapeType:(source.localName||source.tagName||"").toLowerCase(),groupKey:`${imageNodeIndex}:${textureShapeId}:${textureSide}`,side:textureSide}
+        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),shapeType,groupKey:`${imageNodeIndex}:${textureShapeId}:${textureSide}`,side:textureSide}
         :null;
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.
@@ -859,9 +863,9 @@ class S3DVG extends HTMLElement {
         ty+=(bh-ih*scale)/2;
       }
       const patternId=`s3dvg-texture-${textureIndex++}`;
-      const isCube=group.shapeType==="cube";
+      const isFaceMappedShape=group.shapeType==="cube";
       const preserveAspectRatio=group.fit==="stretch"?"none":group.fit==="contain"?"xMidYMid meet":"xMidYMid slice";
-      const pattern=isCube
+      const pattern=isFaceMappedShape
         ?el("pattern",{id:patternId,patternUnits:"objectBoundingBox",patternContentUnits:"objectBoundingBox",x:0,y:0,width:1,height:1})
         :el("pattern",{id:patternId,patternUnits:"userSpaceOnUse",patternContentUnits:"userSpaceOnUse",x,y,width:bw,height:bh});
       const image=isCube

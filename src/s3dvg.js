@@ -1109,8 +1109,8 @@ class S3DVG extends HTMLElement {
     const lines=[];
     if(show.includes("orientation"))lines.push("FB: "+orientation.fb+"   LR: "+orientation.lr+"   UD: "+orientation.ud);
     if(show.includes("camera"))lines.push("Camera: "+[c.x,c.y,c.z].map(v=>v.toFixed(1)).join(", ")+"  Target: "+[c.tx,c.ty,c.tz].map(v=>v.toFixed(1)).join(", "));
-    if(show.includes("stats"))lines.push("Objects: "+(this._lastSceneCounts?.objects||0)+"  Faces: "+(this._lastSceneCounts?.faces||0)+"  Render: "+(this._lastRenderDuration||0).toFixed(2)+" ms");
-    if(show.includes("culling"))lines.push("Culled: "+(this._debugStats?.culled||0)+"  Visible: "+(this._debugStats?.visible||0));
+    if(show.includes("stats"))lines.push("Scene faces: "+(this._lastSceneCounts?.faces||0)+"  Drawn: "+(this._lastRenderedCount||0)+"  Render: "+(this._lastRenderDuration||0).toFixed(2)+" ms");
+    if(show.includes("culling"))lines.push("Backface culled: "+(this._debugStats?.culled||0)+"  Off-screen: "+(this._lastFrustumCulled||0));
     if(show.includes("textures"))lines.push("Textured faces: "+(this._debugStats?.textured||0)+"  Images: "+this._imagePreloads.size);
     if(show.includes("rotation"))lines.push("Scene rotation: "+[this.rotation.x,this.rotation.y,this.rotation.z].map(v=>(v*180/Math.PI).toFixed(1)+"°").join(", "));
     if(show.includes("diagnostics")){
@@ -1181,12 +1181,14 @@ class S3DVG extends HTMLElement {
     let textureIndex=0;
     this._dragOwners=[];
     this._lastFrustumCulled=0;
+    this._lastRenderedCount=0;
     for(const item of faces){
       if(item.isLine){
         const pts=item.vertices.map(p=>this._project(p,w,h,projection));
         if(pts.some(p=>!p))continue;
         if(this._outsideViewport(pts,w,h)){this._lastFrustumCulled++;continue;}
         output.append(acquire("polyline",{points:pts.map(p=>p.x.toFixed(2)+","+p.y.toFixed(2)).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"}));
+        this._lastRenderedCount++;
         continue;
       }
       if(item.isText){
@@ -1197,6 +1199,7 @@ class S3DVG extends HTMLElement {
         const label=acquire("text",{x:screen.x,y:screen.y,fill:item.fill,"font-size":item.size,"text-anchor":item.anchor,"dominant-baseline":"middle","pointer-events":"none"});
         label.textContent=item.text;
         output.append(label);
+        this._lastRenderedCount++;
         continue;
       }
       const pts=item.vertices.map(p=>this._project(p,w,h,projection));
@@ -1213,6 +1216,7 @@ class S3DVG extends HTMLElement {
       }
       const polygon=acquire("polygon",attrs);
       output.append(polygon);
+      this._lastRenderedCount++;
       if(item.texture?.src&&["sphere","mesh","cube"].includes(item.texture.shapeType)&&item.texture.uv?.length===item.vertices.length){
         let preload=this._imagePreloads.get(item.texture.src);
         if(!preload){

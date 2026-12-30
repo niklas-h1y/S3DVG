@@ -13,7 +13,7 @@
     s3d-vg { display: block; width: 100%; margin-top: 20px; }
     code { color: #93c5fd; }
   </style>
-  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@176f62a17edea0c217f19d427d4f52d90706ed4f/src/s3dvg.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@b9395e5fab6813b6d7a9e382040dbcdfe4f8adb9/src/s3dvg.js"></script>
 </head>
 <body>
 <main>
@@ -22,6 +22,7 @@
 
   <s3d-vg width="960" height="720" background="#0b1020" image-textures="true" diagnostics="true" diagnostics-level="info">
     <s3d-camera x="0" y="-35" z="650" fov="48" orbit="true" look-at="0 0 0"></s3d-camera>
+    <debug position="top-left" show="orientation camera stats culling textures rotation"></debug>
 
     <defs>
       <linearGradient id="metal" x1="0%" y1="0%" x2="100%" y2="100%">

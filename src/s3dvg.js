@@ -505,6 +505,18 @@ class S3DVG extends HTMLElement {
       if(texture&&shapeType==="sphere"){
         const sx=num(source,"x"),sy=num(source,"y"),sz=num(source,"z"),radius=Math.max(1,num(source,"radius",50));
         texture.uv=vertices.map(p=>({u:Math.atan2(p.z-sz,p.x-sx)/(Math.PI*2)+.5,v:Math.acos(clamp((p.y-sy)/radius,-1,1))/Math.PI}));
+      } else if(texture&&shapeType==="mesh"){
+        // Project each mesh face onto its dominant local plane. Bounds come
+        // from the complete source mesh, so UVs remain fixed as the camera moves.
+        const meshVertices=parseTriples(source.getAttribute("vertices")||"").map(([x,y,z])=>({x,y,z}));
+        const axis=Math.abs(localNormal.z)>=Math.abs(localNormal.x)&&Math.abs(localNormal.z)>=Math.abs(localNormal.y)
+          ?["x","y"]
+          :Math.abs(localNormal.x)>=Math.abs(localNormal.y)?["z","y"]:["x","z"];
+        const values=meshVertices.map(p=>[p[axis[0]],p[axis[1]]]);
+        const minA=Math.min(...values.map(p=>p[0])),maxA=Math.max(...values.map(p=>p[0]));
+        const minB=Math.min(...values.map(p=>p[1])),maxB=Math.max(...values.map(p=>p[1]));
+        const rangeA=Math.max(1e-8,maxA-minA),rangeB=Math.max(1e-8,maxB-minB);
+        texture.uv=vertices.map(p=>({u:(p[axis[0]]-minA)/rangeA,v:1-(p[axis[1]]-minB)/rangeB}));
       }
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.
@@ -871,7 +883,7 @@ class S3DVG extends HTMLElement {
       }
       const polygon=el("polygon",attrs);
       output.append(polygon);
-      if(item.texture?.src&&item.texture.shapeType==="sphere"&&item.texture.uv?.length===4){
+      if(item.texture?.src&&["sphere","mesh"].includes(item.texture.shapeType)&&item.texture.uv?.length===item.vertices.length){
         let preload=this._imagePreloads.get(item.texture.src);
         if(!preload){
           preload=new Image();preload.decoding="async";this._imagePreloads.set(item.texture.src,preload);

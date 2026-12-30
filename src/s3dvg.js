@@ -809,11 +809,11 @@ class S3DVG extends HTMLElement {
       const textureId=`s3dvg-clip-${textureIndex++}`;
       const clip=el("clipPath",{id:textureId,clipPathUnits:"userSpaceOnUse"});
       const compoundPath=group.polygons.map(points=>{
-        const coords=points.trim().split(/\\s+/).map(pair=>pair.split(",").map(Number));
+        const coords=points.trim().split(/\s+/).map(pair=>pair.split(",").map(Number));
         if(coords.length<3||coords.some(pair=>pair.length!==2||!pair.every(Number.isFinite)))return "";
         return `M${coords.map(([px,py])=>`${px},${py}`).join("L")}Z`;
       }).join("");
-      if(compoundPath)clip.append(el("path",{d:compoundPath,"clip-rule":"nonzero"}));
+      if(compoundPath)clip.append(el("path",{d:compoundPath,"fill-rule":"evenodd","clip-rule":"evenodd"}));
       textureDefs.append(clip);
       const x=Math.min(...group.xs),y=Math.min(...group.ys);
       const width=Math.max(1,Math.max(...group.xs)-x),height=Math.max(1,Math.max(...group.ys)-y);

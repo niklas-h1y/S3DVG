@@ -416,6 +416,13 @@ class S3DVG extends HTMLElement {
   }
   _scene() {
     const objects=[];
+    // Image textures are opt-in: per-face SVG pattern fills are expensive on
+    // high-poly meshes and procedural spheres. Cache associations once per frame.
+    const imageTexturesEnabled=this.getAttribute("image-textures")==="true";
+    const imageNodes=imageTexturesEnabled?[...this.querySelectorAll("s3d-image")]:[];
+    const imageNodeByTarget=new Map(imageNodes
+      .map((image,index)=>[(image.getAttribute("target")||"").trim().replace(/^#/,""),{image,index}])
+      .filter(([target])=>target!==""));
     const ambient=[...this.querySelectorAll("light[type='ambient']")]
       .reduce((s,l)=>s+num(l,"intensity",.25),0);
     const directional=[...this.querySelectorAll("light[type='directional']")];
@@ -428,17 +435,14 @@ class S3DVG extends HTMLElement {
       if(vertices.length<3)return;
       const localNormal=normalize(cross(sub(vertices[1],vertices[0]),sub(vertices[2],vertices[0])));
       const sourceId=source?.getAttribute?.("id")||"";
-      const imageNode=source
-        ? [...this.querySelectorAll("s3d-image")].find(image=>{
-            const target=(image.getAttribute("target")||"").trim().replace(/^#/,"");
-            return target!==""&&target===sourceId;
-          }) || source.querySelector?.(":scope > s3d-image")
-        : null;
+      const imageMatch=imageTexturesEnabled&&source
+        ?(imageNodeByTarget.get(sourceId)||null)
+        :null;
+      const imageNode=imageMatch?.image||(imageTexturesEnabled?source?.querySelector?.(":scope > s3d-image"):null);
       const imageSide=(imageNode?.getAttribute("side")||"all").toLowerCase();
-      const sideForNormal=()=>[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0];
+      const textureSide=imageTexturesEnabled?[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0]:null;
       const imageSrc=imageNode?.getAttribute("src")?.trim()||"";
-      const textureSide=sideForNormal();
-      const imageNodeIndex=imageNode?[...this.querySelectorAll("s3d-image")].indexOf(imageNode):-1;
+      const imageNodeIndex=imageMatch?.index??(imageNode?imageNodes.indexOf(imageNode):-1);
       const texture=imageNode&&imageSrc&&imageNodeIndex>=0&&(imageSide==="all"||imageSide===textureSide)
         ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),groupKey:`${imageNodeIndex}:${textureSide}`,side:textureSide}
         :null;

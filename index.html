@@ -51,12 +51,12 @@
   <aside class="notice">
     <div aria-hidden="true">✦</div>
     <div><strong>Early engine — some features are still in progress</strong>
-      The first examples use implemented primitives. Set enabled="false" to make a draggable object fixed. Roadmap examples are concept snippets only.
+      The first examples use implemented primitives. Set enabled="false" to make a rotatable object fixed. Roadmap examples are concept snippets only.
     </div>
   </aside>
 
   <section aria-labelledby="available-title">
-    <div class="section-head"><div><h2 id="available-title">Live examples</h2><p>Drag the object itself; no orbit or zoom controls are used.</p></div></div>
+    <div class="section-head"><div><h2 id="available-title">Live examples</h2><p>Drag an object to rotate it; no camera controls are used.</p></div></div>
     <div class="grid">
       <article class="card">
         <div class="card-top"><h3>01 · Cube</h3><span class="tag working">Live</span></div>
@@ -67,7 +67,7 @@
             <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
             <draggable enabled="true"><cube x="0" y="0" z="0" width="150" height="150" depth="150" fill="#3b82f6"></cube></draggable>
           </s3d-vg>
-          <div class="preview-note">Live preview · drag the object</div>
+          <div class="preview-note">Live preview · rotate the object</div>
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
@@ -78,7 +78,7 @@
   &lt;cube x="0" y="0" z="0" width="150" height="150" depth="150" fill="#3b82f6"&gt;&lt;/cube&gt;
 &lt;/draggable&gt;
 &lt;/s3dvg&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
+        <div class="card-foot"><span class="availability">Drag to rotate · set rotate-x/y/z in degrees</span><button type="button" class="copy">Copy markup</button></div>
       </article>
 
       <article class="card">
@@ -90,7 +90,7 @@
             <light type="directional" x="-1" y="-1" z="1" intensity=".85"></light>
             <draggable enabled="true"><sphere x="0" y="0" z="0" radius="105" segments="24" fill="#a78bfa"></sphere></draggable>
           </s3d-vg>
-          <div class="preview-note">Live preview · drag the object</div>
+          <div class="preview-note">Live preview · rotate the object</div>
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
@@ -101,7 +101,7 @@
   &lt;sphere x="0" y="0" z="0" radius="105" segments="24" fill="#a78bfa"&gt;&lt;/sphere&gt;
 &lt;/draggable&gt;
 &lt;/s3dvg&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
+        <div class="card-foot"><span class="availability">Drag to rotate · set rotate-x/y/z in degrees</span><button type="button" class="copy">Copy markup</button></div>
       </article>
 
       <article class="card">
@@ -113,7 +113,7 @@
             <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
             <draggable enabled="true"><cylinder x="0" y="0" z="0" radius="65" height="180" segments="32" fill="#2dd4bf"></cylinder></draggable>
           </s3d-vg>
-          <div class="preview-note">Live preview · drag the object</div>
+          <div class="preview-note">Live preview · rotate the object</div>
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
@@ -124,7 +124,7 @@
   &lt;cylinder x="0" y="0" z="0" radius="65" height="180" segments="32" fill="#2dd4bf"&gt;&lt;/cylinder&gt;
 &lt;/draggable&gt;
 &lt;/s3dvg&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
+        <div class="card-foot"><span class="availability">Drag to rotate · set rotate-x/y/z in degrees</span><button type="button" class="copy">Copy markup</button></div>
       </article>
 
       <article class="card">
@@ -135,7 +135,7 @@
             <light type="ambient" intensity=".4"></light>
             <draggable enabled="true"><polygon fill="#fb923c" stroke="#ffedd5" points="-100,-70,0 100,-70,0 0,100,0"></polygon></draggable>
           </s3d-vg>
-          <div class="preview-note">Live preview · drag the object</div>
+          <div class="preview-note">Live preview · rotate the object</div>
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
@@ -145,7 +145,7 @@
   &lt;polygon fill="#fb923c" stroke="#ffedd5" points="-100,-70,0 100,-70,0 0,100,0"&gt;&lt;/polygon&gt;
 &lt;/draggable&gt;
 &lt;/s3dvg&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
+        <div class="card-foot"><span class="availability">Drag to rotate · set rotate-x/y/z in degrees</span><button type="button" class="copy">Copy markup</button></div>
       </article>
     </div>
   </section>

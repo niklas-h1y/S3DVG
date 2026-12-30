@@ -483,14 +483,23 @@ class S3DVG extends HTMLElement {
     const upRef=Math.abs(forward.y)>.999?{x:0,y:0,z:1}:{x:0,y:-1,z:0};
     const right=normalize(cross(upRef,forward)),down=normalize(cross(right,forward));
     const tanHalf=Math.tan(rad(cam.fov)/2),aspect=viewWidth/viewHeight;
-    const chunkOutside=(grid,i0,i1,j0,j1,node,owner)=>{
-      let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
-      for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
-        const p=grid[i][j];
-        if(p.x<minX)minX=p.x;if(p.x>maxX)maxX=p.x;
-        if(p.y<minY)minY=p.y;if(p.y>maxY)maxY=p.y;
-        if(p.z<minZ)minZ=p.z;if(p.z>maxZ)maxZ=p.z;
+    const buildGridChunks=(grid,rowSteps,columnSteps,size=8)=>{
+      const chunks=[];
+      for(let i=0;i<rowSteps;i+=size)for(let j=0;j<columnSteps;j+=size){
+        const ie=Math.min(rowSteps,i+size),je=Math.min(columnSteps,j+size);
+        let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+        for(let x=i;x<=ie;x++)for(let z=j;z<=je;z++){
+          const p=grid[x][z];
+          if(p.x<minX)minX=p.x;if(p.x>maxX)maxX=p.x;
+          if(p.y<minY)minY=p.y;if(p.y>maxY)maxY=p.y;
+          if(p.z<minZ)minZ=p.z;if(p.z>maxZ)maxZ=p.z;
+        }
+        chunks.push({i,j,ie,je,minX,minY,minZ,maxX,maxY,maxZ});
       }
+      return chunks;
+    };
+    const chunkOutside=(bounds,node,owner)=>{
+      const {minX,minY,minZ,maxX,maxY,maxZ}=bounds;
       const chain=[];
       for(let parent=owner?(node||owner):null;parent&&parent!==this;parent=parent.parentElement)
         if(parent.matches("pivotable, group")||(parent===node&&parent.querySelector(":scope > animate")))chain.unshift(parent);
@@ -775,14 +784,13 @@ class S3DVG extends HTMLElement {
               grid.push(row);
             }
           }catch(error){this._diag("error","s3d-math surface evaluation failed",{expression,error:String(error)});return;}
-          cached={signature,grid};this._mathGeometryCache.set(node,cached);
+          cached={signature,grid,chunks:buildGridChunks(grid,xSteps,zSteps)};this._mathGeometryCache.set(node,cached);
         }
         const grid=cached.grid,fill=node.getAttribute("fill")||"#8b5cf6",stroke=node.getAttribute("stroke")||"none";
-        const opacity=num(node,"opacity",1),owner=node.closest("pivotable"),chunkSize=8;
-        for(let ci=0;ci<xSteps;ci+=chunkSize)for(let cj=0;cj<zSteps;cj+=chunkSize){
-          const ie=Math.min(xSteps,ci+chunkSize),je=Math.min(zSteps,cj+chunkSize);
-          if(chunkOutside(grid,ci,ie,cj,je,node,owner)){debugStats.chunkCulled++;continue;}
-          for(let i=ci;i<ie;i++)for(let j=cj;j<je;j++)
+        const opacity=num(node,"opacity",1),owner=node.closest("pivotable");
+        for(const chunk of cached.chunks){
+          if(chunkOutside(chunk,node,owner)){debugStats.chunkCulled++;continue;}
+          for(let i=chunk.i;i<chunk.ie;i++)for(let j=chunk.j;j<chunk.je;j++)
             pushFace([grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]],fill,stroke,opacity,owner,node);
         }
         return;
@@ -818,14 +826,13 @@ class S3DVG extends HTMLElement {
               grid.push(row);
             }
           }catch(error){this._diag("error","s3d-math parametric evaluation failed",{expressions,error:String(error)});return;}
-          cached={signature,grid};this._mathGeometryCache.set(node,cached);
+          cached={signature,grid,chunks:buildGridChunks(grid,uSteps,vSteps)};this._mathGeometryCache.set(node,cached);
         }
         const grid=cached.grid,fill=node.getAttribute("fill")||"#8b5cf6",stroke=node.getAttribute("stroke")||"none";
-        const opacity=num(node,"opacity",1),owner=node.closest("pivotable"),chunkSize=8;
-        for(let ci=0;ci<uSteps;ci+=chunkSize)for(let cj=0;cj<vSteps;cj+=chunkSize){
-          const ie=Math.min(uSteps,ci+chunkSize),je=Math.min(vSteps,cj+chunkSize);
-          if(chunkOutside(grid,ci,ie,cj,je,node,owner)){debugStats.chunkCulled++;continue;}
-          for(let i=ci;i<ie;i++)for(let j=cj;j<je;j++)
+        const opacity=num(node,"opacity",1),owner=node.closest("pivotable");
+        for(const chunk of cached.chunks){
+          if(chunkOutside(chunk,node,owner)){debugStats.chunkCulled++;continue;}
+          for(let i=chunk.i;i<chunk.ie;i++)for(let j=chunk.j;j<chunk.je;j++)
             pushFace([grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]],fill,stroke,opacity,owner,node);
         }
         return;
@@ -1198,6 +1205,28 @@ class S3DVG extends HTMLElement {
     const acquire=(kind,attrs)=>{
       const pool=this._svgPools[kind],index=poolCursor[kind]++;
       const node=pool[index]||(pool[index]=el(kind));
+      if(kind==="polygon"){
+        node.setAttribute("points",attrs.points);
+        node.setAttribute("fill",attrs.fill);
+        node.setAttribute("stroke",attrs.stroke);
+        node.setAttribute("stroke-width",String(attrs["stroke-width"]));
+        node.setAttribute("stroke-linejoin","round");
+        node.setAttribute("opacity",String(attrs.opacity));
+        if(attrs.filter)node.setAttribute("filter",attrs.filter);
+        else if(node._s3dvgHadFilter)node.removeAttribute("filter");
+        if(attrs["stroke-dasharray"])node.setAttribute("stroke-dasharray",attrs["stroke-dasharray"]);
+        else if(node._s3dvgHadDash)node.removeAttribute("stroke-dasharray");
+        if(attrs["data-drag-index"]!==undefined){
+          node.setAttribute("data-drag-index",String(attrs["data-drag-index"]));
+          node.setAttribute("style","cursor:grab");
+        }else if(node._s3dvgHadDrag){
+          node.removeAttribute("data-drag-index");node.removeAttribute("style");
+        }
+        node._s3dvgHadFilter=!!attrs.filter;
+        node._s3dvgHadDash=!!attrs["stroke-dasharray"];
+        node._s3dvgHadDrag=attrs["data-drag-index"]!==undefined;
+        return node;
+      }
       for(const attribute of [...node.attributes])node.removeAttribute(attribute.name);
       for(const [name,value] of Object.entries(attrs))node.setAttribute(name,String(value));
       if(kind==="text")node.textContent="";

@@ -145,6 +145,7 @@ class S3DVG extends HTMLElement {
     this._renderFrame=0;
     this._imagePreloads=new Map();
     this._geometryCache=new WeakMap();
+    this._primitiveCache=new Map();
     this._nodePools={polygon:[],polyline:[],text:[]};
   }
   connectedCallback() {
@@ -447,6 +448,7 @@ class S3DVG extends HTMLElement {
   _scene() {
     const objects=[];
     const cachedGeometry=(node,key,build)=>{const old=this._geometryCache.get(node);if(old?.key===key)return old.value;const value=build();this._geometryCache.set(node,{key,value});return value;};
+    const cachedPrimitive=(key,build)=>{if(this._primitiveCache.has(key))return this._primitiveCache.get(key);const value=build();if(this._primitiveCache.size>128)this._primitiveCache.clear();this._primitiveCache.set(key,value);return value;};
     // Textures activate automatically when declared. Set image-textures="false"
     // to disable them for maximum performance in image-free or heavy scenes.
     // Associations are indexed once per frame, never searched per triangle.
@@ -613,12 +615,15 @@ class S3DVG extends HTMLElement {
       const r=num(node,"radius",50),segments=Math.round(clamp(num(node,"segments",16),6,64));
       const rings=Math.max(4,Math.floor(segments/2));
       const fill=node.getAttribute("fill")||"#8b5cf6",stroke=node.getAttribute("stroke")||"none",opacity=num(node,"opacity",1);
-      const point=(u,v)=>({x:x+r*Math.sin(v)*Math.cos(u),y:y+r*Math.cos(v),z:z+r*Math.sin(v)*Math.sin(u)});
-      for(let j=0;j<rings;j++) for(let i=0;i<segments;i++){
-        const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments;
-        const v0=j*Math.PI/rings,v1=(j+1)*Math.PI/rings;
-        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity,node.closest("pivotable"),node);
-      }
+      const geometry=cachedPrimitive(`sphere:${r}:${segments}`,()=>{
+        const faces=[],point=(u,v)=>({x:r*Math.sin(v)*Math.cos(u),y:r*Math.cos(v),z:r*Math.sin(v)*Math.sin(u)});
+        for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){
+          const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments,v0=j*Math.PI/rings,v1=(j+1)*Math.PI/rings;
+          faces.push([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)]);
+        }
+        return faces;
+      });
+      for(const face of geometry)pushFace(face.map(p=>({x:p.x+x,y:p.y+y,z:p.z+z})),fill,stroke,opacity,node.closest("pivotable"),node);
     });
     this.querySelectorAll("cylinder, cone").forEach(node=>{
       const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
@@ -647,12 +652,15 @@ class S3DVG extends HTMLElement {
       const segments=Math.round(clamp(num(node,"segments",36),8,96));
       const tubeSegments=Math.round(clamp(num(node,"tube-segments",12),4,48));
       const fill=node.getAttribute("fill")||"#f59e0b",stroke=node.getAttribute("stroke")||"none",opacity=num(node,"opacity",1);
-      const point=(u,v)=>({x:x+(major+minor*Math.cos(v))*Math.cos(u),y:y+minor*Math.sin(v),z:z+(major+minor*Math.cos(v))*Math.sin(u)});
-      for(let i=0;i<segments;i++)for(let j=0;j<tubeSegments;j++){
-        const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments;
-        const v0=j*2*Math.PI/tubeSegments,v1=(j+1)*2*Math.PI/tubeSegments;
-        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity,node.closest("pivotable"),node);
-      }
+      const geometry=cachedPrimitive(`torus:${major}:${minor}:${segments}:${tubeSegments}`,()=>{
+        const faces=[],point=(u,v)=>({x:(major+minor*Math.cos(v))*Math.cos(u),y:minor*Math.sin(v),z:(major+minor*Math.cos(v))*Math.sin(u)});
+        for(let i=0;i<segments;i++)for(let j=0;j<tubeSegments;j++){
+          const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments,v0=j*2*Math.PI/tubeSegments,v1=(j+1)*2*Math.PI/tubeSegments;
+          faces.push([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)]);
+        }
+        return faces;
+      });
+      for(const face of geometry)pushFace(face.map(p=>({x:p.x+x,y:p.y+y,z:p.z+z})),fill,stroke,opacity,node.closest("pivotable"),node);
     });
     this.querySelectorAll("ground").forEach(node=>{
       const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
@@ -823,7 +831,7 @@ class S3DVG extends HTMLElement {
     for(const item of faces){
       if(item.isLine){
         const pts=item.vertices.map(p=>this._project(p,w,h,projection));
-        if(pts.some(p=>!p))continue;
+        if(pts.some(p=>!p)||pts.every(p=>p.x<0)||pts.every(p=>p.x>w)||pts.every(p=>p.y<0)||pts.every(p=>p.y>h))continue;
         const line=acquire("polyline",{points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"});
         output.append(line);
         continue;
@@ -840,7 +848,7 @@ class S3DVG extends HTMLElement {
         continue;
       }
       const pts=item.vertices.map(p=>this._project(p,w,h,projection));
-      if(pts.some(p=>!p))continue;
+      if(pts.some(p=>!p)||pts.every(p=>p.x<0)||pts.every(p=>p.x>w)||pts.every(p=>p.y<0)||pts.every(p=>p.y>h))continue;
       const pointString=pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
       const attrs={
         points:pointString,

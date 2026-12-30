@@ -1,50 +1,120 @@
-<!-- CUSTOM 3D SVG SPECIFICATION & EXAMPLE -->
-<!-- Pure declarative 3D SVG markup without HTML wrappers -->
+<!-- S3DVG current feature showcase -->
+<!-- Load src/s3dvg.js before this markup. No external dependencies. -->
 
-<svg3d version="1.0" width="600" height="500" viewBox="-300 -250 600 500" focal-length="400">
+<s3d-vg width="900" height="700" background="#0b1020">
 
-  <!-- 1. <defs>: Reusable 3D Materials, Gradients, and Lighting -->
+  <!-- Camera: perspective/orthographic projection, target and orbit interaction. -->
+  <s3d-camera x="0" y="-35" z="620" fov="48"
+              projection="perspective" look-at="0 0 0" orbit="true">
+  </s3d-camera>
+
+  <!-- SVG definitions are copied into the generated SVG. -->
   <defs>
-    <light id="mainLight" type="directional" x="150" y="-200" z="-150" intensity="1.0" color="#ffffff" />
-    <linearGradient id="pyramidGrad" x1="0%" y1="0%" z1="0%" x2="0%" y2="100%" z2="0%">
-      <stop offset="0%" stop-color="#60a5fa" />
-      <stop offset="100%" stop-color="#1e3a8a" />
+    <linearGradient id="metal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#bae6fd"></stop>
+      <stop offset="55%" stop-color="#3b82f6"></stop>
+      <stop offset="100%" stop-color="#172554"></stop>
     </linearGradient>
+    <radialGradient id="glow" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fef3c7"></stop>
+      <stop offset="100%" stop-color="#f97316"></stop>
+    </radialGradient>
+    <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3"></feGaussianBlur>
+    </filter>
   </defs>
 
-  <!-- 2. <g>: 3D Group with 3D Transformations (translate, rotate, scale) -->
-  <g id="pyramid-assembly" transform="translate3d(0, 0, 0) rotate3d(0, 25, 0)">
+  <!-- Lighting and material controls. -->
+  <light type="ambient" intensity="0.35"></light>
+  <light type="directional" x="-1" y="-1" z="1" intensity="0.9"></light>
+  <material shading="flat" specular="0.25" shininess="28"
+            back-fill="#334155"></material>
+  <culling enabled="true"></culling>
 
-    <!-- 3. <polygon>: Closed 3D Shapes using x,y,z coordinate triplets -->
-    <polygon points="-80,60,-80  80,60,-80  80,60,80  -80,60,80" fill="#334155" stroke="#64748b" />
-    <polygon points="-80,60,-80  80,60,-80  0,-90,0" fill="url(#pyramidGrad)" stroke="#93c5fd" opacity="0.85" />
-    <polygon points="80,60,-80   80,60,80   0,-90,0" fill="#2563eb" stroke="#93c5fd" opacity="0.85" />
-    <polygon points="80,60,80   -80,60,80   0,-90,0" fill="#1d4ed8" stroke="#93c5fd" opacity="0.85" />
-    <polygon points="-80,60,80  -80,60,-80  0,-90,0" fill="#1e40af" stroke="#93c5fd" opacity="0.85" />
+  <!-- Ground grid and coordinate axes. -->
+  <ground x="0" y="115" z="0" width="430" depth="430"
+          divisions="12" fill="#172554" stroke="#334155" opacity="0.75">
+  </ground>
+  <line x1="-210" y1="0" z1="0" x2="210" y2="0" z2="0"
+        stroke="#f87171" stroke-width="2"></line>
+  <line x1="0" y1="-190" z1="0" x2="0" y2="190" z2="0"
+        stroke="#4ade80" stroke-width="2"></line>
+  <line x1="0" y1="0" z1="-210" x2="0" y2="0" z2="210"
+        stroke="#60a5fa" stroke-width="2"></line>
 
-  </g>
+  <!-- Nested group transforms and a draggable pivotable assembly. -->
+  <group translate="0 -35 0" rotate="0 12 0">
+    <pivotable enabled="true" allow-rotate="true"
+               allow-zoom="true" allow-pan="true">
 
-  <!-- 4. <rect>: 3D Plane positioned at (x, y, z) along the XZ plane -->
-  <rect x="-40" y="90" z="-40" width="80" height="80" plane="xz" fill="#10b981" fill-opacity="0.4" stroke="#10b981" />
+      <!-- Polygon and animated mesh vertex positions. -->
+      <polygon points="-85,45,-65 85,45,-65 0,-95,-65"
+               fill="url(#metal)" stroke="#dbeafe" opacity="0.95">
+      </polygon>
+      <mesh vertices="-55 -25 55, 55 -25 55, 0 55 55, 0 -25 -55"
+            faces="0 1 2; 0 3 1; 1 3 2; 2 3 0"
+            fill="#a78bfa" stroke="#ddd6fe">
+        <animate attribute="vertices"
+          from="-55 -25 55, 55 -25 55, 0 55 55, 0 -25 -55"
+          to="-55 -25 55, 55 -25 55, 0 90 55, 0 -25 -55"
+          duration="3s" repeat="indefinite"
+          direction="alternate" easing="ease-in-out">
+        </animate>
+      </mesh>
 
-  <!-- 5. <line>: 3D Coordinate Axes using (x1, y1, z1) to (x2, y2, z2) -->
-  <line x1="-130" y1="0" z1="0" x2="130" y2="0" z2="0" stroke="#ef4444" stroke-width="2" />
-  <line x1="0" y1="-130" z1="0" x2="0" y2="130" z2="0" stroke="#22c55e" stroke-width="2" />
-  <line x1="0" y1="0" z1="-130" x2="0" y2="0" z2="130" stroke="#3b82f6" stroke-width="2" />
+      <!-- Procedural primitives. -->
+      <cube x="-145" y="-15" z="0" width="58" height="58" depth="58"
+            fill="#0ea5e9" stroke="#bae6fd"></cube>
+      <sphere x="145" y="-15" z="0" radius="38" segments="20"
+              fill="#38bdf8" stroke="#e0f2fe">
+        <animate attribute="radius" from="30" to="48" duration="2.5s"
+                 repeat="indefinite" direction="alternate"
+                 easing="ease-in-out"></animate>
+        <animate attribute="fill" from="#38bdf8" to="#f43f5e"
+                 duration="2.5s" repeat="indefinite"
+                 direction="alternate" easing="ease-in-out"></animate>
+      </sphere>
+      <cylinder x="-145" y="75" z="0" radius="25" height="70"
+                segments="24" fill="#14b8a6"></cylinder>
+      <cone x="145" y="75" z="0" radius="30" height="75"
+            segments="24" fill="#f59e0b"></cone>
+      <torus x="0" y="-125" z="0" major-radius="54" minor-radius="12"
+             segments="36" tube-segments="12" fill="#c084fc"></torus>
 
-  <!-- 6. <polyline>: Open 3D Multi-Segment Line -->
-  <polyline points="-100,-50,-50  -110,-20,0  -90,10,50  -100,40,0" fill="none" stroke="#f59e0b" stroke-width="3" />
+      <!-- Extrusion from a 2D outline, including bevel. -->
+      <extrude x="0" y="75" z="0" depth="32" bevel="6"
+               bevel-segments="4" fill="#22c55e" stroke="#bbf7d0">
+        <shape points="-32,-20 32,-20 42,0 0,32 -42,0"></shape>
+      </extrude>
 
-  <!-- 7. <path>: 3D Cubic Bezier Curve (M = Move, C = Cubic Bezier in x,y,z) -->
-  <path d="M -80,-60,0 C -80,-160,-80 80,-160,80 80,-60,0" fill="none" stroke="#ec4899" stroke-width="3" />
+      <!-- 3D polyline and supported straight-segment path commands. -->
+      <polyline points="-190,-150,-30 -120,-175,20 -45,-150,45 30,-175,20"
+                fill="none" stroke="#fbbf24" stroke-width="3"></polyline>
+      <path d="M 45,-155,0 L 105,-185,0 H 155 V -130 Z"
+            z="25" fill="#ec4899" stroke="#fbcfe8" opacity="0.85">
+      </path>
 
-  <!-- 8. <circle> & <ellipse>: 3D Spherical Nodes & Tilted Rings -->
-  <circle cx="0" cy="-90" z="0" r="8" fill="#facc15" />
-  <ellipse cx="0" cy="0" z="0" rx="120" ry="40" plane="xz" fill="none" stroke="#a855f7" stroke-dasharray="4 4" />
+      <!-- 3D text label. -->
+      <text3d x="0" y="165" z="15" size="19"
+              fill="#f8fafc" anchor="middle">S3DVG primitives</text3d>
+    </pivotable>
+  </group>
 
-  <!-- 9. <text>: 3D Anchored Labels -->
-  <text x="0" y="-108" z="0" fill="#fef08a" font-size="14" text-anchor="middle">Apex (0, -90, 0)</text>
-  <text x="140" y="5" z="0" fill="#fca5a5" font-size="12">X-Axis</text>
-  <text x="0" y="5" z="140" fill="#93c5fd" font-size="12">Z-Axis</text>
+  <!-- Wireframe mode can be applied to a region. -->
+  <wireframe stroke="#e2e8f0" opacity="0.7" back-dash="4 3">
+    <sphere x="-190" y="-145" z="-80" radius="24"
+            segments="12" fill="#ffffff"></sphere>
+  </wireframe>
 
-</svg3d>
+  <!-- Filter application is supported on rendered polygonal faces. -->
+  <polygon points="175,-145,-70 215,-145,-70 195,-105,-70"
+           fill="url(#glow)" stroke="#fed7aa" filter="url(#soft-shadow)">
+  </polygon>
+
+</s3d-vg>
+
+<!-- JavaScript export example (run after the custom element has rendered):
+const scene = document.querySelector("s3d-vg");
+const svgMarkup = scene.toSVG();
+console.log(svgMarkup);
+-->

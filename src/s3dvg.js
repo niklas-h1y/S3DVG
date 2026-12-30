@@ -31,6 +31,28 @@ function num(node, name, fallback=0) {
   const v=Number(raw);
   return Number.isFinite(v) ? v : fallback;
 }
+function parsePathData(d) {
+  const tokens=d.match(/[a-zA-Z]|[-+]?(?:\\d*\\.)?\\d+(?:e[-+]?\\d+)?/gi)||[];
+  const points=[];let i=0,cmd="",x=0,y=0,start=null;
+  while(i<tokens.length){
+    if(/[a-z]/i.test(tokens[i]))cmd=tokens[i++];
+    if(!cmd)break;
+    const relative=cmd===cmd.toLowerCase(),upper=cmd.toUpperCase();
+    if(upper==="Z"){if(start){x=start[0];y=start[1];}break;}
+    if(upper==="M"||upper==="L"){
+      if(i+1>=tokens.length)break;
+      let nx=Number(tokens[i++]),ny=Number(tokens[i++]);
+      if(relative){nx+=x;ny+=y;} x=nx;y=ny;
+      points.push([x,y]);if(upper==="M"){start=[x,y];cmd=relative?"l":"L";}
+    } else if(upper==="H"){
+      let nx=Number(tokens[i++]);x=relative?x+nx:nx;points.push([x,y]);
+    } else if(upper==="V"){
+      let ny=Number(tokens[i++]);y=relative?y+ny:ny;points.push([x,y]);
+    } else { return []; }
+  }
+  if(points.length>2 && start && Math.hypot(points[0][0]-points[points.length-1][0],points[0][1]-points[points.length-1][1])<1e-8)points.pop();
+  return points.length>=3?points:[];
+}
 function colorWithLight(color, intensity) {
   const hex=(color||"#8b5cf6").replace("#","");
   if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(hex)) return color||"#8b5cf6";
@@ -68,6 +90,7 @@ class S3DVG extends HTMLElement {
       this._build();
       this._bindDragging();
       this.render();
+      this._startAnimations();
     });
   }
   _build() {
@@ -191,6 +214,42 @@ class S3DVG extends HTMLElement {
       e.preventDefault();
     },{passive:false});
   }
+  _startAnimations() {
+    if(this._animationFrame)return;
+    const animations=[...this.querySelectorAll("animate")].filter(a=>a.parentElement);
+    if(!animations.length)return;
+    const start=performance.now();
+    const tick=now=>{
+      if(!this.isConnected){this._animationFrame=0;return;}
+      let active=false;
+      for(const a of animations){
+        const target=a.parentElement,attribute=a.getAttribute("attribute")||"";
+        const durationRaw=a.getAttribute("duration")||"1s";
+        const durationMs=Math.max(1,parseFloat(durationRaw)*(durationRaw.includes("ms")?1:1000));
+        const repeat=a.getAttribute("repeat")==="indefinite";
+        const elapsed=now-start,cycles=elapsed/durationMs;
+        if(!repeat&&cycles>=1){this._applyAnimationValue(target,attribute,a.getAttribute("to")||"");continue;}
+        active=true;
+        const t=cycles%1,from=a.getAttribute("from")||"0",to=a.getAttribute("to")||"1";
+        const av=from.trim().split(/[ ,]+/).map(Number),bv=to.trim().split(/[ ,]+/).map(Number);
+        if(av.length===bv.length&&av.every(Number.isFinite)&&bv.every(Number.isFinite)){
+          this._applyAnimationValue(target,attribute,av.map((v,i)=>v+(bv[i]-v)*t).join(" "));
+        }
+      }
+      this.render();
+      if(active)this._animationFrame=requestAnimationFrame(tick);else this._animationFrame=0;
+    };
+    this._animationFrame=requestAnimationFrame(tick);
+  }
+  _applyAnimationValue(target,attribute,value) {
+    const values=value.trim().split(/[ ,]+/);
+    if(attribute==="rotation"||attribute==="position"){
+      const names=attribute==="rotation"?["rotate-x","rotate-y","rotate-z"]:["x","y","z"];
+      names.forEach((name,i)=>{if(values[i]!==undefined)target.setAttribute(name,values[i]);});
+    } else if(["rotate-x","rotate-y","rotate-z","x","y","z","opacity"].includes(attribute)){
+      target.setAttribute(attribute,values[0]);
+    }
+  }
   _cameraFromMarkup() {
     const c=this.querySelector("camera");
     if(!c)return;
@@ -245,6 +304,13 @@ class S3DVG extends HTMLElement {
       for(const l of lightData) lit+=Math.max(0,n.x*l.dir.x+n.y*l.dir.y+n.z*l.dir.z)*l.intensity;
       objects.push({vertices:world,fill:colorWithLight(fill,clamp(lit,.12,1.35)),stroke,opacity,depth:center.z,owner});
     };
+    this.querySelectorAll("path").forEach(node=>{
+      const raw=parsePathData(node.getAttribute("d")||"");
+      if(raw.length<3)return;
+      const z=num(node,"z");
+      const pts=raw.map(([x,y])=>({x,y,z}));
+      pushFace(pts,node.getAttribute("fill")||"#f472b6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("pivotable"),node);
+    });
     this.querySelectorAll("polygon").forEach(node=>{
       const raw=(node.getAttribute("points")||"").trim().split(/\s+/).map(s=>s.split(",").map(Number));
       const pts=raw.filter(p=>p.length>=3&&p.every(Number.isFinite)).map(([x,y,z])=>({x,y,z}));
@@ -394,6 +460,22 @@ class S3DVG extends HTMLElement {
       }
       this.svg.append(el("polygon",attrs));
     }
+    this.querySelectorAll("text3d").forEach(node=>{
+      const size=num(node,"size",24),fill=node.getAttribute("fill")||"#ffffff";
+      let p={x:num(node,"x"),y:num(node,"y"),z:num(node,"z")};
+      const chain=[];
+      for(let parent=node;parent&&parent!==this;parent=parent.parentElement)if(parent.matches("pivotable, group"))chain.unshift(parent);
+      for(const parent of chain){
+        const pivot=parent.tagName.toLowerCase()==="pivotable";
+        const r=pivot?[num(parent,"rotate-x"),num(parent,"rotate-y"),num(parent,"rotate-z")]:(parent.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+        const t=pivot?[num(parent,"x"),num(parent,"y"),num(parent,"z")]:(parent.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+        p=rotate(p,rad(r[0]||0),rad(r[1]||0),rad(r[2]||0));p={x:p.x+(t[0]||0),y:p.y+(t[1]||0),z:p.z+(t[2]||0)};
+      }
+      p=rotate(p,this.rotation.x,this.rotation.y,this.rotation.z);
+      const screen=this._project(p,w,h);if(!screen)return;
+      const label=el("text",{x:screen.x,y:screen.y,fill,"font-size":size,"text-anchor":node.getAttribute("anchor")||"middle","dominant-baseline":"middle","pointer-events":"none"});
+      label.textContent=node.textContent.trim();this.svg.append(label);
+    });
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }
 }

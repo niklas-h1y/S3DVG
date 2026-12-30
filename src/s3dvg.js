@@ -101,12 +101,19 @@ function parseTriples(value) {
   return triples;
 }
 function colorWithLight(color, intensity) {
-  const hex=(color||"#8b5cf6").replace("#","");
-  if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(hex)) return color||"#8b5cf6";
-  const full=hex.length===3 ? hex.split("").map(x=>x+x).join("") : hex;
-  const n=parseInt(full,16), r=(n>>16)&255, g=(n>>8)&255, b=n&255;
+  const value=color||"#8b5cf6",hex=value.replace("#","");
+  let channels;
+  if(/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(hex)){
+    const full=hex.length===3?hex.split("").map(x=>x+x).join(""):hex;
+    const n=parseInt(full,16);
+    channels=[(n>>16)&255,(n>>8)&255,n&255];
+  } else {
+    const rgb=value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if(!rgb)return value;
+    channels=[Number(rgb[1]),Number(rgb[2]),Number(rgb[3])];
+  }
   const f=v=>Math.round(clamp(v*intensity,0,255));
-  return `rgb(${f(r)},${f(g)},${f(b)})`;
+  return `rgb(${f(channels[0])},${f(channels[1])},${f(channels[2])})`;
 }
 
 class S3DVG extends HTMLElement {

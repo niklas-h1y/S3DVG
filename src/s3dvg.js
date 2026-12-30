@@ -320,12 +320,31 @@ class S3DVG extends HTMLElement {
       const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));
       const center=world.reduce((a,p)=>({x:a.x+p.x/vertices.length,y:a.y+p.y/vertices.length,z:a.z+p.z/vertices.length}),{x:0,y:0,z:0});
       const toCamera=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
+      const facing=n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z;
       const culling=source?.closest("culling");
       const cullingEnabled=culling ? culling.getAttribute("enabled")!=="false" : true;
-      if(cullingEnabled && n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z<=0)return;
-      let lit=ambient;
-      for(const l of lightData) lit+=Math.max(0,n.x*l.dir.x+n.y*l.dir.y+n.z*l.dir.z)*l.intensity;
-      objects.push({vertices:world,fill:colorWithLight(fill,clamp(lit,.12,1.35)),stroke,opacity,depth:center.z,owner});
+      if(cullingEnabled&&facing<=0)return;
+      const material=source?.closest("material")||this.querySelector(":scope > material");
+      const shading=material?.getAttribute("shading")||"flat";
+      const backFill=material?.getAttribute("back-fill");
+      if(facing<0&&backFill)fill=backFill;
+      const normal=facing<0?{x:-n.x,y:-n.y,z:-n.z}:n;
+      let lit=shading==="unlit"?1:ambient;
+      if(shading!=="unlit"){
+        for(const l of lightData){
+          const diffuse=Math.max(0,normal.x*l.dir.x+normal.y*l.dir.y+normal.z*l.dir.z);
+          lit+=diffuse*l.intensity;
+          const specular=Math.max(0,num(material||source||this,"specular",0));
+          if(specular>0){
+            const halfVector=normalize({x:l.dir.x+toCamera.x,y:l.dir.y+toCamera.y,z:l.dir.z+toCamera.z});
+            const shine=Math.pow(Math.max(0,normal.x*halfVector.x+normal.y*halfVector.y+normal.z*halfVector.z),Math.max(1,num(material,"shininess",32)));
+            lit+=specular*shine*l.intensity;
+          }
+        }
+        if(shading==="cel")lit=Math.floor(clamp(lit,0,1)*3)/3;
+      }
+      const intensity=shading==="unlit"?1:clamp(lit,.12,1.35);
+      objects.push({vertices:world,fill:colorWithLight(fill,intensity),stroke,opacity,depth:center.z,owner});
     };
     this.querySelectorAll("path").forEach(node=>{
       const raw=parsePathData(node.getAttribute("d")||"");

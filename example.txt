@@ -13,7 +13,7 @@
     s3d-vg { display: block; width: 100%; margin-top: 20px; }
     code { color: #93c5fd; }
   </style>
-  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@8f85beb3dc788642f72f5b433d2ed3edfe266a7a/src/s3dvg.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@176f62a17edea0c217f19d427d4f52d90706ed4f/src/s3dvg.js"></script>
 </head>
 <body>
 <main>
@@ -37,7 +37,7 @@
     <!-- Images are batched by shape and side to reduce SVG element count. -->
     <s3d-image target="#photo-cube" src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=800&q=80" side="all" fit="cover"></s3d-image>
     <s3d-image target="#photo-sphere" src="https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=800&q=80" side="all" fit="cover"></s3d-image>
-    <s3d-image target="#photo-mesh" src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=80" side="front" fit="cover"></s3d-image>
+    <s3d-image target="#photo-mesh" src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=80" side="all" fit="cover"></s3d-image>
 
     <pivotable enabled="true" allow-rotate="true" allow-zoom="true" allow-pan="true">
       <cube id="photo-cube" x="-190" y="-20" z="0" width="125" height="125" depth="125" fill="url(#metal)" stroke="#dbeafe"></cube>

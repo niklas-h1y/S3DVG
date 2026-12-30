@@ -13,14 +13,14 @@
     s3d-vg { display: block; width: 100%; margin-top: 20px; }
     code { color: #93c5fd; }
   </style>
-  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@81e612333f942bd379331f82b1cf1acaf22160b6/src/s3dvg.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@06e715c8a469bf36c9bed93c0fd21a0a5644c2e1/src/s3dvg.js"></script>
 </head>
 <body>
 <main>
   <h1>S3DVG — live example</h1>
   <p>Drag the scene to rotate it. Use the mouse wheel or pinch to zoom. This texture performance test batches each shape-side into a shared SVG pattern to reduce per-face DOM overhead. Images can be attached to shapes by ID using <code>&lt;s3d-image target="#shape-id"&gt;</code>.</p>
 
-  <s3d-vg width="960" height="720" background="#0b1020" image-textures="true">
+  <s3d-vg width="960" height="720" background="#0b1020" image-textures="true" diagnostics="true" diagnostics-level="info">
     <s3d-camera x="0" y="-35" z="650" fov="48" orbit="true" look-at="0 0 0"></s3d-camera>
 
     <defs>
@@ -52,7 +52,14 @@
 
   </s3d-vg>
 
-  <!-- Supported side values: front, back, left, right, top, bottom, all.
+  <!-- Diagnostics are enabled on this showcase. Open the browser developer console.
+       In JavaScript: document.querySelector("s3d-vg").getDiagnostics()
+       Clear stored entries: document.querySelector("s3d-vg").clearDiagnostics()
+       Change level: document.querySelector("s3d-vg").setDiagnostics(true, "warn")
+       Listen for structured events: addEventListener("s3dvg-diagnostic", e => console.log(e.detail))
+       Levels: info, warn, error. Recent entries are kept in a 200-message buffer.
+       Render metrics are rate-limited to one info entry per second.
+       Supported side values: front, back, left, right, top, bottom, all.
        fit values: cover, contain, stretch. opacity ranges from 0 to 1.
        Set target to the id of a cube, sphere, cylinder, cone, torus,
        extrude, polygon, path, or mesh. -->

@@ -821,6 +821,18 @@ class S3DVG extends HTMLElement {
     if(frame.c.projection==="orthographic")return {x:w/2+x,y:h/2+y};
     return {x:w/2+x*frame.focal/depth,y:h/2+y*frame.focal/depth};
   }
+  _renderFailureOverlay(error) {
+    const debug=this.querySelector(":scope > debug");
+    if(!debug || debug.getAttribute("enabled")==="false" || !this.svg)return;
+    const vb=this.svg.viewBox.baseVal,x=10,y=10,width=Math.max(220,Math.min(vb.width-20,700)),height=64;
+    const panel=el("g",{"data-s3dvg-debug-error":"true","pointer-events":"none"});
+    panel.append(el("rect",{x,y,width,height,rx:6,fill:"#450a0a",opacity:.96,stroke:"#f87171","stroke-width":1}));
+    const title=el("text",{x:x+10,y:y+22,fill:"#fecaca","font-size":"12","font-family":"ui-monospace, monospace"});
+    title.textContent="S3DVG RENDER ERROR";
+    const detail=el("text",{x:x+10,y:y+44,fill:"#fff1f2","font-size":"11","font-family":"ui-monospace, monospace"});
+    detail.textContent=String(error).slice(0,Math.max(20,Math.floor((width-20)/6.5)));
+    panel.append(title,detail);this.svg.append(panel);
+  }
   _renderDebugOverlay() {
     const debug=this.querySelector(":scope > debug");
     if(!debug || debug.getAttribute("enabled")==="false")return;
@@ -835,6 +847,11 @@ class S3DVG extends HTMLElement {
     if(show.includes("culling"))lines.push("Culled: "+(this._debugStats?.culled||0)+"  Visible: "+(this._debugStats?.visible||0));
     if(show.includes("textures"))lines.push("Textured faces: "+(this._debugStats?.textured||0)+"  Images: "+this._imagePreloads.size);
     if(show.includes("rotation"))lines.push("Scene rotation: "+[this.rotation.x,this.rotation.y,this.rotation.z].map(v=>(v*180/Math.PI).toFixed(1)+"°").join(", "));
+    if(show.includes("diagnostics")){
+      const recent=(this._diagnosticLog||[]).slice(-Math.max(1,Math.min(8,Number(debug.getAttribute("max-logs"))||4)));
+      for(const entry of recent)lines.push(entry.level.toUpperCase()+": "+entry.message+(entry.detail?.error?" — "+String(entry.detail.error).slice(0,100):""));
+      if(!recent.length)lines.push("Diagnostics: no messages yet");
+    }
     if(!lines.length)return;
     const width=Math.max(210,...lines.map(line=>line.length*6.4+20)),height=lines.length*19+16;
     const pos=(debug.getAttribute("position")||"top-left").toLowerCase(),pad=10,vb=this.svg.viewBox.baseVal;
@@ -865,6 +882,7 @@ class S3DVG extends HTMLElement {
       }
     } catch(error) {
       this._diag("error","Render failed",{error:String(error),stack:error?.stack||""});
+      this._renderFailureOverlay(error);
     }
   }
   _renderUnsafe() {

@@ -438,8 +438,9 @@ class S3DVG extends HTMLElement {
       const sideForNormal=()=>[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0];
       const imageSrc=imageNode?.getAttribute("src")?.trim()||"";
       const textureSide=sideForNormal();
-      const texture=imageNode&&imageSrc&&(imageSide==="all"||imageSide===textureSide)
-        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),groupKey:`${sourceId}:${textureSide}`}
+      const imageNodeIndex=imageNode?[...this.querySelectorAll("s3d-image")].indexOf(imageNode):-1;
+      const texture=imageNode&&imageSrc&&imageNodeIndex>=0&&(imageSide==="all"||imageSide===textureSide)
+        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),groupKey:`${imageNodeIndex}:${textureSide}`,side:textureSide}
         :null;
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.
@@ -800,13 +801,19 @@ class S3DVG extends HTMLElement {
         textureOutlines.push(attrs);
       }
     }
-    // One SVG image per shape side, clipped to all visible triangles on that side.
-    // A tessellated sphere therefore uses at most six image elements, not hundreds.
+    // Exactly one SVG image is emitted per s3d-image element and directional side.
+    // All projected triangles for that side are combined into one compound clip path.
+    // A sphere or dense mesh therefore never creates one image per triangle.
     const orderedTextureGroups=[...textureGroups.values()].sort((a,b)=>a.depth-b.depth);
     for(const group of orderedTextureGroups){
       const textureId=`s3dvg-clip-${textureIndex++}`;
       const clip=el("clipPath",{id:textureId,clipPathUnits:"userSpaceOnUse"});
-      for(const points of group.polygons)clip.append(el("polygon",{points}));
+      const compoundPath=group.polygons.map(points=>{
+        const coords=points.trim().split(/\\s+/).map(pair=>pair.split(",").map(Number));
+        if(coords.length<3||coords.some(pair=>pair.length!==2||!pair.every(Number.isFinite)))return "";
+        return `M${coords.map(([px,py])=>`${px},${py}`).join("L")}Z`;
+      }).join("");
+      if(compoundPath)clip.append(el("path",{d:compoundPath,"clip-rule":"nonzero"}));
       textureDefs.append(clip);
       const x=Math.min(...group.xs),y=Math.min(...group.ys);
       const width=Math.max(1,Math.max(...group.xs)-x),height=Math.max(1,Math.max(...group.ys)-y);

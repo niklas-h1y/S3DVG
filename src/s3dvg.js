@@ -81,7 +81,7 @@ function easeProgress(t,name) {
   }
 }
 function parseTriples(value) {
-  const values=(value.match(/[-+]?(?:\\d*\\.)?\\d+(?:e[-+]?\\d+)?/gi)||[]).map(Number);
+  const values=(value.match(/[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi)||[]).map(Number);
   const triples=[];
   for(let i=0;i+2<values.length;i+=3)triples.push(values.slice(i,i+3));
   return triples;

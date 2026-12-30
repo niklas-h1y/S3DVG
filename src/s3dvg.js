@@ -972,9 +972,19 @@ class S3DVG extends HTMLElement {
             const clip=el("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});
             clip.append(el("polygon",{points:src.map(p=>`${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(" ")}));
             defs.append(clip);
-            const image=el("image",{x:0,y:0,width:iw,height:ih,opacity:item.texture.opacity,preserveAspectRatio:"none",transform:`matrix(${a} ${b} ${c} ${d} ${e} ${f})`,"clip-path":`url(#${clipId})`});
-            image.setAttribute("href",item.texture.src);image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",item.texture.src);
-            output.append(image);
+            // Apply the affine transform to a group so the image and its
+            // UV-space clip path share exactly the same coordinate system.
+            const mapped=el("g",{transform:`matrix(${a} ${b} ${c} ${d} ${e} ${f})`,"clip-path":`url(#${clipId})`});
+            // Sphere longitude wraps at the UV seam. Repeat the source image
+            // horizontally so triangles crossing u=0/1 never expose empty
+            // space or appear as detached fragments.
+            const offsets=item.texture.shapeType==="sphere"?[-iw,0,iw]:[0];
+            for(const imageX of offsets){
+              const image=el("image",{x:imageX,y:0,width:iw,height:ih,opacity:item.texture.opacity,preserveAspectRatio:"none"});
+              image.setAttribute("href",item.texture.src);image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",item.texture.src);
+              mapped.append(image);
+            }
+            output.append(mapped);
           }
         }
         continue;

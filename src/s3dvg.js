@@ -227,32 +227,48 @@ class S3DVG extends HTMLElement {
       const back=raw.map(([px,py])=>({x:x+px,y:y+py,z:z-half}));
       const owner=node.closest("pivotable");
       const bevel=Math.max(0,Math.min(num(node,"bevel",0),depth/2));
-      const segments=Math.round(clamp(num(node,"bevel-segments",3),1,12));
-      const center=raw.reduce((a,p)=>({x:a.x+p[0]/raw.length,y:a.y+p[1]/raw.length}),{x:0,y:0});
-      const contour=(scale,faceZ)=>raw.map(([px,py])=>({
-        x:x+center.x+(px-center.x)*scale,
-        y:y+center.y+(py-center.y)*scale,
-        z:z+faceZ
-      }));
-      // Side walls remain full size; layered inset contours create a segmented bevel.
-      for(let i=0;i<raw.length;i++){
-        const next=(i+1)%raw.length;
-        pushFace([back[i],back[next],front[next],front[i]],fill,stroke,opacity,owner,node);
-      }
+      const segments=Math.round(clamp(num(node,"bevel-segments",3),1,16));
+      const area=raw.reduce((sum,p,i)=>{
+        const q=raw[(i+1)%raw.length];
+        return sum+p[0]*q[1]-q[0]*p[1];
+      },0)/2;
+      const orientation=area>=0?1:-1;
+      const edges=raw.map((p,i)=>{
+        const q=raw[(i+1)%raw.length],dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy)||1;
+        // Outward-facing unit normal, independent of polygon winding.
+        return {nx:orientation*dy/len,ny:orientation*-dx/len};
+      });
+      const offsetContour=(distance,faceZ)=>raw.map((p,i)=>{
+        const prev=edges[(i+raw.length-1)%raw.length],next=edges[i];
+        let bx=prev.nx+next.nx,by=prev.ny+next.ny,bl=Math.hypot(bx,by);
+        if(bl<1e-6)return {x:x+p[0],y:y+p[1],z:z+faceZ};
+        bx/=bl;by/=bl;
+        const denom=bx*next.nx+by*next.ny;
+        const miter= Math.abs(denom)>1e-5 ? clamp(distance/denom,-Math.abs(distance)*4,Math.abs(distance)*4) : distance;
+        return {x:x+p[0]+bx*miter,y:y+p[1]+by*miter,z:z+faceZ};
+      });
+      // Keep the extrusion's side silhouette at the original outline and expand
+      // the front/back rims outward to create a proud, external bevel.
       if(bevel>0){
-        const inset=Math.max(.05,1-bevel/Math.max(1,Math.min(...raw.map(p=>Math.hypot(p[0]-center.x,p[1]-center.y)))));
-        let previousFront=front,previousBack=back;
+        const sideFront=offsetContour(0,half-bevel);
+        const sideBack=offsetContour(0,-half+bevel);
+        for(let i=0;i<raw.length;i++){
+          const next=(i+1)%raw.length;
+          pushFace([back[i],back[next],front[next],front[i]],fill,stroke,opacity,owner,node);
+        }
+        let previousFront=sideFront,previousBack=sideBack;
         for(let step=1;step<=segments;step++){
           const t=step/segments;
           const eased=Math.sin(t*Math.PI/2);
-          const scale=1-(1-inset)*eased;
-          const zOffset=half-bevel*t;
-          const nextFront=contour(scale,zOffset);
-          const nextBack=contour(scale,-zOffset);
+          const outward=bevel*eased;
+          const zOffset=half-bevel+bevel*t;
+          const nextFront=offsetContour(outward,zOffset);
+          const nextBack=offsetContour(outward,-zOffset);
           for(let i=0;i<raw.length;i++){
             const next=(i+1)%raw.length;
-            pushFace([previousFront[i],previousFront[next],nextFront[next],nextFront[i]],fill,stroke,opacity,owner,node);
-            pushFace([previousBack[next],previousBack[i],nextBack[i],nextBack[next]],fill,stroke,opacity,owner,node);
+            // No stroke on internal bevel bands: this prevents visible stacked stripes.
+            pushFace([previousFront[i],previousFront[next],nextFront[next],nextFront[i]],fill,"none",opacity,owner,node);
+            pushFace([previousBack[next],previousBack[i],nextBack[i],nextBack[next]],fill,"none",opacity,owner,node);
           }
           previousFront=nextFront;
           previousBack=nextBack;
@@ -260,6 +276,10 @@ class S3DVG extends HTMLElement {
         pushFace(previousFront,fill,stroke,opacity,owner,node);
         pushFace([...previousBack].reverse(),fill,stroke,opacity,owner,node);
       } else {
+        for(let i=0;i<raw.length;i++){
+          const next=(i+1)%raw.length;
+          pushFace([back[i],back[next],front[next],front[i]],fill,stroke,opacity,owner,node);
+        }
         pushFace(front,fill,stroke,opacity,owner,node);
         pushFace([...back].reverse(),fill,stroke,opacity,owner,node);
       }

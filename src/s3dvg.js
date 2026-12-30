@@ -488,6 +488,7 @@ class S3DVG extends HTMLElement {
     const textureShapeIds=new WeakMap();
     const textureNodeBySource=new WeakMap();
     const faceContextBySource=new WeakMap();
+    const transformBySource=new WeakMap();
     const meshTextureBounds=new WeakMap();
     const imageIndexByNode=new WeakMap(imageNodes.map((node,index)=>[node,index]));
     let nextTextureShapeId=0;
@@ -595,27 +596,33 @@ class S3DVG extends HTMLElement {
         if(source)faceContextBySource.set(source,faceContext);
       }
       if(owner) {
-        // Resolve trigonometry and translations once per ancestor, not per vertex.
-        const transforms=faceContext.chain.map(node=>{
-          const isPivot=node.tagName.toLowerCase()==="pivotable" || (node===source && !!node.querySelector(":scope > animate"));
-          let rx,ry,rz,tx,ty,tz;
-          if(isPivot) {
-            rx=rad(num(node,"rotate-x")); ry=rad(num(node,"rotate-y")); rz=rad(num(node,"rotate-z"));
-            tx=num(node,"x"); ty=num(node,"y"); tz=num(node,"z");
-          } else {
-            const translate=(node.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
-            const rotation=(node.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
-            [tx,ty,tz]=translate.length===3&&translate.every(Number.isFinite)?translate:[0,0,0];
-            [rx,ry,rz]=(rotation.length===3&&rotation.every(Number.isFinite)?rotation:[0,0,0]).map(rad);
-          }
-          const turn=makeRotator(rx,ry,rz);
-          return p=>{const q=turn(p);return {x:q.x+tx,y:q.y+ty,z:q.z+tz};};
-        });
-        vertices=vertices.map(vertex=>{
-          let p=vertex;
-          for(const transform of transforms)p=transform(p);
-          return p;
-        });
+        // Build each source's ancestor transform chain once per frame, then
+        // reuse it for every face emitted by procedural geometry.
+        let transform=transformBySource.get(source);
+        if(!transform){
+          const transforms=faceContext.chain.map(node=>{
+            const isPivot=node.tagName.toLowerCase()==="pivotable" || (node===source && !!node.querySelector(":scope > animate"));
+            let rx,ry,rz,tx,ty,tz;
+            if(isPivot) {
+              rx=rad(num(node,"rotate-x")); ry=rad(num(node,"rotate-y")); rz=rad(num(node,"rotate-z"));
+              tx=num(node,"x"); ty=num(node,"y"); tz=num(node,"z");
+            } else {
+              const translate=(node.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+              const rotation=(node.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+              [tx,ty,tz]=translate.length===3&&translate.every(Number.isFinite)?translate:[0,0,0];
+              [rx,ry,rz]=(rotation.length===3&&rotation.every(Number.isFinite)?rotation:[0,0,0]).map(rad);
+            }
+            const turn=makeRotator(rx,ry,rz);
+            return p=>{const q=turn(p);return {x:q.x+tx,y:q.y+ty,z:q.z+tz};};
+          });
+          transform=vertex=>{
+            let p=vertex;
+            for(const apply of transforms)p=apply(p);
+            return p;
+          };
+          if(source)transformBySource.set(source,transform);
+        }
+        vertices=vertices.map(transform);
       }
       const world=vertices.map(sceneRotate);
       const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));

@@ -813,7 +813,11 @@ class S3DVG extends HTMLElement {
     const started=performance.now();
     try {
       this._renderUnsafe();
-      this._diag("info","Render completed",{durationMs:Number((performance.now()-started).toFixed(2)),faces:this._lastRenderFaceCount||0,svgElements:this.svg?.querySelectorAll("*").length||0,imageTextures:this._lastTextureCount||0});
+      const now=performance.now();
+      if(!this._lastRenderDiagnostic||now-this._lastRenderDiagnostic>=1000){
+        this._lastRenderDiagnostic=now;
+        this._diag("info","Render completed",{durationMs:Number((now-started).toFixed(2)),...(this._lastSceneCounts||{}),svgElements:this.svg?.querySelectorAll("*").length||0,imageTextures:this._lastTextureCount||0});
+      }
     } catch(error) {
       this._diag("error","Render failed",{error:String(error),stack:error?.stack||""});
     }
@@ -830,7 +834,7 @@ class S3DVG extends HTMLElement {
     const output=document.createDocumentFragment();
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
     this._lastRenderFaceCount=faces.filter(item=>!item.isLine&&!item.isText).length;
-    this._diag("info","Scene geometry collected",{objects:faces.length,faces:this._lastRenderFaceCount,lines:faces.filter(item=>item.isLine).length,text:faces.filter(item=>item.isText).length});
+    this._lastSceneCounts={objects:faces.length,faces:this._lastRenderFaceCount,lines:faces.filter(item=>item.isLine).length,text:faces.filter(item=>item.isText).length};
     const defs=el("defs");
     const textureGroups=new Map();
     this._dragOwners=[];

@@ -129,6 +129,7 @@ class S3DVG extends HTMLElement {
     this._frame=0;
     this._observer=null;
     this._renderFrame=0;
+    this._imagePreloads=new Map();
   }
   connectedCallback() {
     // Observe only light-DOM source markup; SVG output lives in the shadow root.
@@ -831,6 +832,17 @@ class S3DVG extends HTMLElement {
     // Shared patterns keep the six-image-per-side limit while each textured
     // face remains in painter order, allowing nearer geometry to occlude it.
     for(const group of textureGroups.values()){
+      // Preload external images once so animated SVG rebuilds do not continually restart decoding.
+      let preload=this._imagePreloads.get(group.src);
+      if(!preload){
+        preload=new Image();
+        preload.decoding="async";
+        this._imagePreloads.set(group.src,preload);
+        preload.onload=()=>this._scheduleRender();
+        preload.onerror=()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:group.src},bubbles:true}));
+        preload.src=group.src;
+      }
+      if(!preload.complete||!preload.naturalWidth)continue;
       const textureId=`s3dvg-pattern-${textureIndex++}`;
       const x=Math.min(...group.xs),y=Math.min(...group.ys);
       const width=Math.max(1,Math.max(...group.xs)-x),height=Math.max(1,Math.max(...group.ys)-y);
@@ -839,8 +851,10 @@ class S3DVG extends HTMLElement {
       const image=el("image",{x,y,width,height,opacity:group.opacity,preserveAspectRatio:preserve,visibility:"visible",display:"inline","pointer-events":"none"});
       image.setAttribute("href",group.src);
       image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",group.src);
-      image.addEventListener("error",()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:group.src},bubbles:true})),{once:true});
-      image.addEventListener("load",()=>this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src:group.src},bubbles:true})),{once:true});
+      if(!preload._s3dvgLoadEventSent){
+        preload._s3dvgLoadEventSent=true;
+        this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src:group.src},bubbles:true}));
+      }
       pattern.append(image);
       textureDefs.append(pattern);
       for(const face of group.faces)face.setAttribute("fill",`url(#${textureId})`);

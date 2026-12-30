@@ -4,38 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#090d18">
-  <title>S3DVG — Demo Gallery</title>
+  <title>S3DVG — Live Demo Gallery</title>
   <style>
-    :root{color-scheme:dark;--bg:#090d18;--panel:#111a2b;--panel2:#0d1524;--line:#26344c;--text:#edf3ff;--muted:#9aabc4;--blue:#8ab4ff;--green:#80e0bd;--amber:#f5c879}
+    :root{color-scheme:dark;--bg:#090d18;--panel:#111a2b;--line:#26344c;--text:#edf3ff;--muted:#9aabc4;--blue:#8ab4ff;--green:#80e0bd;--amber:#f5c879}
     *{box-sizing:border-box}
     body{margin:0;background:radial-gradient(ellipse at 75% -10%,#1c3150 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.6 ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
     main{width:min(1120px,calc(100% - 40px));margin:auto;padding:64px 0 90px}
     .eyebrow{color:var(--blue);font-size:.76rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
     h1{font-size:clamp(2.6rem,7vw,5.6rem);line-height:.98;letter-spacing:-.065em;margin:16px 0}
-    h1 span{color:var(--blue)}
-    .intro{max-width:680px;color:var(--muted);font-size:1.08rem}
+    h1 span{color:var(--blue)}.intro{max-width:680px;color:var(--muted);font-size:1.08rem}
     .notice{display:flex;gap:14px;align-items:flex-start;margin:34px 0 48px;padding:17px 19px;border:1px solid #66512e;background:#211b12;border-radius:12px;color:#f2d8a8}
     .notice strong{display:block;color:#ffe4ae;margin-bottom:2px}
     .section-head{display:flex;justify-content:space-between;align-items:end;gap:20px;margin:42px 0 18px}
-    h2{font-size:1.55rem;letter-spacing:-.03em;margin:0}
-    .section-head p{margin:4px 0 0;color:var(--muted)}
+    h2{font-size:1.55rem;letter-spacing:-.03em;margin:0}.section-head p{margin:4px 0 0;color:var(--muted)}
     .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-    .card{min-width:0;background:linear-gradient(145deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:16px;overflow:hidden}
+    .card{min-width:0;background:linear-gradient(145deg,#111a2b,#0d1524);border:1px solid var(--line);border-radius:16px;overflow:hidden}
     .card-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 18px 8px}
-    .card h3{margin:0;font-size:1.08rem}
-    .tag{white-space:nowrap;border-radius:999px;padding:3px 9px;font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
-    .working{color:var(--green);background:#123128}
-    .planned{color:var(--amber);background:#392b16}
+    .card h3{margin:0;font-size:1.08rem}.tag{white-space:nowrap;border-radius:999px;padding:3px 9px;font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+    .working{color:var(--green);background:#123128}.planned{color:var(--amber);background:#392b16}
     .desc{margin:0;padding:0 18px 14px;color:var(--muted);font-size:.9rem;min-height:44px}
-    .code-wrap{position:relative;margin:0 12px 12px;background:#080d17;border:1px solid #202c40;border-radius:10px}
-    pre{margin:0;padding:17px 15px;overflow:auto;max-height:230px;color:#c9dcf7;font:12.5px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}
+    .preview{margin:0 12px 12px;overflow:hidden;border:1px solid #263750;border-radius:11px;background:#0b1423}
+    .preview s3dvg{display:block;width:100%}
+    .preview-note{padding:7px 12px;color:#91a8c8;font-size:.74rem;border-top:1px solid #263750}
+    .code-label{padding:0 14px 7px;color:#91a8c8;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+    .code-wrap{margin:0 12px 12px;background:#080d17;border:1px solid #202c40;border-radius:10px}
+    pre{margin:0;padding:15px;overflow:auto;max-height:230px;color:#c9dcf7;font:12.5px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}
     .card-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 14px 14px}
     .availability{font-size:.76rem;color:var(--muted)}
-    button{border:1px solid #45618a;background:#1a2c48;color:#eaf2ff;padding:8px 13px;border-radius:8px;font:600 .82rem/1.2 ui-sans-serif,system-ui,sans-serif;cursor:pointer}
-    button:hover{background:#243d61;border-color:#759bd0}
-    button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+    button{border:1px solid #45618a;background:#1a2c48;color:#eaf2ff;padding:9px 14px;border-radius:8px;font:600 .84rem/1.2 ui-sans-serif,system-ui,sans-serif;cursor:pointer}
+    button:hover{background:#243d61;border-color:#759bd0}button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
     button.copied{border-color:#3c9b79;background:#123128;color:#a8f0d2}
-    .planned-card{border-style:dashed}
+    .planned-card{border-style:dashed}.concept-preview{display:grid;place-items:center;min-height:170px;margin:0 12px 12px;padding:24px;text-align:center;border:1px dashed #66512e;border-radius:11px;background:#17150f;color:#c8b58f}
+    .concept-preview strong{display:block;color:#f5d69c;margin-bottom:4px}
     footer{margin-top:54px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
     footer a{color:var(--blue);text-decoration:none}
     @media(max-width:720px){main{padding-top:42px}.grid{grid-template-columns:1fr}.section-head{align-items:start;flex-direction:column}.desc{min-height:0}}
@@ -43,143 +43,158 @@
 </head>
 <body>
 <main>
-  <div class="eyebrow">S3DVG · Demo gallery</div>
+  <div class="eyebrow">S3DVG · Live demo gallery</div>
   <h1>Build in 3D.<br><span>Stay in HTML.</span></h1>
-  <p class="intro">Small, declarative snippets for a dependency-free 3D-to-SVG renderer. Browse the examples, copy the markup, and follow what the engine can do today versus what is still on the roadmap.</p>
+  <p class="intro">Explore live, interactive examples of the primitives already supported by the renderer. Drag each preview to orbit, scroll to zoom, then copy the exact markup to use in your own page.</p>
 
   <aside class="notice">
-    <div aria-hidden="true">◷</div>
-    <div><strong>Work in progress — previews are intentionally disabled</strong>
-      These are copyable example snippets, not live demos. The renderer is being built incrementally; planned examples are clearly marked and will not work until their features are implemented.
+    <div aria-hidden="true">✦</div>
+    <div><strong>Early engine — some features are still in progress</strong>
+      The first examples below use primitives currently implemented in the renderer. The roadmap examples are concept snippets only and are not expected to render yet.
     </div>
   </aside>
 
   <section aria-labelledby="available-title">
-    <div class="section-head">
-      <div><h2 id="available-title">Available primitives</h2><p>Markup for primitives currently handled by the core renderer.</p></div>
-    </div>
+    <div class="section-head"><div><h2 id="available-title">Live examples</h2><p>Each preview runs the same markup shown in its copyable snippet.</p></div></div>
     <div class="grid">
       <article class="card">
-        <div class="card-top"><h3>01 · Cube</h3><span class="tag working">In renderer</span></div>
+        <div class="card-top"><h3>01 · Cube</h3><span class="tag working">Live</span></div>
         <p class="desc">A box defined by its center and three dimensions.</p>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="420" controls="orbit"&gt;
+        <div class="preview">
+          <s3dvg width="640" height="360" controls="orbit" background="#0b1423">
+            <camera z="420" fov="45"></camera>
+            <light type="ambient" intensity=".3"></light>
+            <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
+            <cube x="0" y="0" z="0" width="150" height="150" depth="150" fill="#3b82f6"></cube>
+          </s3dvg>
+          <div class="preview-note">Interactive preview · drag to orbit · scroll to zoom</div>
+        </div>
+        <div class="code-label">Copyable markup</div>
+        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360" controls="orbit"&gt;
   &lt;camera z="420" fov="45"&gt;&lt;/camera&gt;
   &lt;light type="ambient" intensity=".3"&gt;&lt;/light&gt;
-  &lt;light type="directional" x="-1" y="-1" z="1"
-         intensity=".9"&gt;&lt;/light&gt;
-  &lt;cube x="0" y="0" z="0"
-        width="150" height="150" depth="150"
-        fill="#3b82f6"&gt;&lt;/cube&gt;
+  &lt;light type="directional" x="-1" y="-1" z="1" intensity=".9"&gt;&lt;/light&gt;
+  &lt;cube x="0" y="0" z="0" width="150" height="150" depth="150" fill="#3b82f6"&gt;&lt;/cube&gt;
 &lt;/s3dvg&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Preview not available yet</span><button type="button" class="copy">Copy markup</button></div>
+        <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
       </article>
 
       <article class="card">
-        <div class="card-top"><h3>02 · Sphere</h3><span class="tag working">In renderer</span></div>
+        <div class="card-top"><h3>02 · Sphere</h3><span class="tag working">Live</span></div>
         <p class="desc">A faceted sphere generated from radius and segment counts.</p>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="420" controls="orbit"&gt;
+        <div class="preview">
+          <s3dvg width="640" height="360" controls="orbit" background="#0b1423">
+            <camera z="420"></camera>
+            <light type="ambient" intensity=".35"></light>
+            <light type="directional" x="-1" y="-1" z="1" intensity=".85"></light>
+            <sphere x="0" y="0" z="0" radius="105" segments="24" fill="#a78bfa"></sphere>
+          </s3dvg>
+          <div class="preview-note">Interactive preview · drag to orbit · scroll to zoom</div>
+        </div>
+        <div class="code-label">Copyable markup</div>
+        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360" controls="orbit"&gt;
   &lt;camera z="420"&gt;&lt;/camera&gt;
   &lt;light type="ambient" intensity=".35"&gt;&lt;/light&gt;
-  &lt;light type="directional" x="-1" y="-1" z="1"
-         intensity=".85"&gt;&lt;/light&gt;
-  &lt;sphere x="0" y="0" z="0" radius="105"
-          segments="24" fill="#a78bfa"&gt;&lt;/sphere&gt;
+  &lt;light type="directional" x="-1" y="-1" z="1" intensity=".85"&gt;&lt;/light&gt;
+  &lt;sphere x="0" y="0" z="0" radius="105" segments="24" fill="#a78bfa"&gt;&lt;/sphere&gt;
 &lt;/s3dvg&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Preview not available yet</span><button type="button" class="copy">Copy markup</button></div>
+        <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
       </article>
 
       <article class="card">
-        <div class="card-top"><h3>03 · Cylinder</h3><span class="tag working">In renderer</span></div>
+        <div class="card-top"><h3>03 · Cylinder</h3><span class="tag working">Live</span></div>
         <p class="desc">A cylinder with adjustable radius, height, and radial segments.</p>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="420" controls="orbit"&gt;
+        <div class="preview">
+          <s3dvg width="640" height="360" controls="orbit" background="#0b1423">
+            <camera z="420"></camera>
+            <light type="ambient" intensity=".3"></light>
+            <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
+            <cylinder x="0" y="0" z="0" radius="65" height="180" segments="32" fill="#2dd4bf"></cylinder>
+          </s3dvg>
+          <div class="preview-note">Interactive preview · drag to orbit · scroll to zoom</div>
+        </div>
+        <div class="code-label">Copyable markup</div>
+        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360" controls="orbit"&gt;
   &lt;camera z="420"&gt;&lt;/camera&gt;
   &lt;light type="ambient" intensity=".3"&gt;&lt;/light&gt;
-  &lt;light type="directional" x="-1" y="-1" z="1"
-         intensity=".9"&gt;&lt;/light&gt;
-  &lt;cylinder x="0" y="0" z="0" radius="65"
-            height="180" segments="32"
-            fill="#2dd4bf"&gt;&lt;/cylinder&gt;
+  &lt;light type="directional" x="-1" y="-1" z="1" intensity=".9"&gt;&lt;/light&gt;
+  &lt;cylinder x="0" y="0" z="0" radius="65" height="180" segments="32" fill="#2dd4bf"&gt;&lt;/cylinder&gt;
 &lt;/s3dvg&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Preview not available yet</span><button type="button" class="copy">Copy markup</button></div>
+        <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
       </article>
 
       <article class="card">
-        <div class="card-top"><h3>04 · Custom polygon</h3><span class="tag working">In renderer</span></div>
+        <div class="card-top"><h3>04 · Custom polygon</h3><span class="tag working">Live</span></div>
         <p class="desc">A 3D face using space-separated x,y,z coordinate triples.</p>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="420" controls="orbit"&gt;
+        <div class="preview">
+          <s3dvg width="640" height="360" controls="orbit" background="#0b1423">
+            <camera z="420"></camera>
+            <light type="ambient" intensity=".4"></light>
+            <polygon fill="#fb923c" stroke="#ffedd5" points="-100,-70,0 100,-70,0 0,100,0"></polygon>
+          </s3dvg>
+          <div class="preview-note">Interactive preview · drag to orbit · scroll to zoom</div>
+        </div>
+        <div class="code-label">Copyable markup</div>
+        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360" controls="orbit"&gt;
   &lt;camera z="420"&gt;&lt;/camera&gt;
   &lt;light type="ambient" intensity=".4"&gt;&lt;/light&gt;
-  &lt;polygon fill="#fb923c" stroke="#ffedd5"
-    points="-100,-70,0 100,-70,0
-            0,100,0"&gt;&lt;/polygon&gt;
+  &lt;polygon fill="#fb923c" stroke="#ffedd5" points="-100,-70,0 100,-70,0 0,100,0"&gt;&lt;/polygon&gt;
 &lt;/s3dvg&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Preview not available yet</span><button type="button" class="copy">Copy markup</button></div>
+        <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
       </article>
     </div>
   </section>
 
   <section aria-labelledby="planned-title">
-    <div class="section-head">
-      <div><h2 id="planned-title">Planned examples</h2><p>Copyable concept snippets to make the intended API visible while development continues.</p></div>
-    </div>
+    <div class="section-head"><div><h2 id="planned-title">Coming later</h2><p>These are API direction sketches. They are not implemented, so there are no live previews yet.</p></div></div>
     <div class="grid">
       <article class="card planned-card">
         <div class="card-top"><h3>05 · Transforms & groups</h3><span class="tag planned">Planned</span></div>
-        <p class="desc">Nested objects with local transforms. Group syntax is a design sketch, not implemented.</p>
+        <p class="desc">Nested objects with local transforms.</p>
+        <div class="concept-preview"><div><strong>Preview not implemented</strong>Group transforms are still on the roadmap.</div></div>
         <div class="code-wrap"><pre><code>&lt;group translate="0 0 0" rotate="0 35 0"&gt;
-  &lt;cube width="100" height="100" depth="100"
-        fill="#60a5fa"&gt;&lt;/cube&gt;
+  &lt;cube width="100" height="100" depth="100" fill="#60a5fa"&gt;&lt;/cube&gt;
   &lt;group translate="140 0 0"&gt;
     &lt;sphere radius="45" fill="#c084fc"&gt;&lt;/sphere&gt;
   &lt;/group&gt;
 &lt;/group&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Concept only · will not render</span><button type="button" class="copy">Copy concept</button></div>
+        <div class="card-foot"><span class="availability">Concept only · not functional yet</span><button type="button" class="copy">Copy concept</button></div>
       </article>
-
       <article class="card planned-card">
         <div class="card-top"><h3>06 · Extruded shape</h3><span class="tag planned">Planned</span></div>
         <p class="desc">Turn a 2D outline into a solid with configurable depth.</p>
-        <div class="code-wrap"><pre><code>&lt;extrude depth="48" bevel="4"
-         fill="#34d399"&gt;
-  &lt;shape points="-60,-50 60,-50
-                  80,20 0,70 -80,20"&gt;
-  &lt;/shape&gt;
+        <div class="concept-preview"><div><strong>Preview not implemented</strong>Extrusion is still on the roadmap.</div></div>
+        <div class="code-wrap"><pre><code>&lt;extrude depth="48" bevel="4" fill="#34d399"&gt;
+  &lt;shape points="-60,-50 60,-50 80,20 0,70 -80,20"&gt;&lt;/shape&gt;
 &lt;/extrude&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Concept only · will not render</span><button type="button" class="copy">Copy concept</button></div>
+        <div class="card-foot"><span class="availability">Concept only · not functional yet</span><button type="button" class="copy">Copy concept</button></div>
       </article>
-
       <article class="card planned-card">
         <div class="card-top"><h3>07 · Paths & labels</h3><span class="tag planned">Planned</span></div>
         <p class="desc">2D vector paths and text positioned in 3D space.</p>
-        <div class="code-wrap"><pre><code>&lt;path d="M -70 0 L 0 -70 L 70 0 L 0 70 Z"
-      z="10" fill="#f472b6"&gt;&lt;/path&gt;
-&lt;text3d x="0" y="110" z="0"
-        size="24" fill="#ffffff"&gt;
-  Hello, 3D
-&lt;/text3d&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Concept only · will not render</span><button type="button" class="copy">Copy concept</button></div>
+        <div class="concept-preview"><div><strong>Preview not implemented</strong>Paths and 3D text are still on the roadmap.</div></div>
+        <div class="code-wrap"><pre><code>&lt;path d="M -70 0 L 0 -70 L 70 0 L 0 70 Z" z="10" fill="#f472b6"&gt;&lt;/path&gt;
+&lt;text3d x="0" y="110" z="0" size="24" fill="#ffffff"&gt;Hello, 3D&lt;/text3d&gt;</code></pre></div>
+        <div class="card-foot"><span class="availability">Concept only · not functional yet</span><button type="button" class="copy">Copy concept</button></div>
       </article>
-
       <article class="card planned-card">
         <div class="card-top"><h3>08 · Animation</h3><span class="tag planned">Planned</span></div>
         <p class="desc">Declarative motion for rotation, position, and other properties.</p>
-        <div class="code-wrap"><pre><code>&lt;cube width="100" height="100" depth="100"
-      fill="#fbbf24"&gt;
-  &lt;animate attribute="rotation"
-           from="0 0 0" to="0 360 0"
-           duration="4s" repeat="indefinite"&gt;
-  &lt;/animate&gt;
+        <div class="concept-preview"><div><strong>Preview not implemented</strong>Declarative animation is still on the roadmap.</div></div>
+        <div class="code-wrap"><pre><code>&lt;cube width="100" height="100" depth="100" fill="#fbbf24"&gt;
+  &lt;animate attribute="rotation" from="0 0 0" to="0 360 0" duration="4s" repeat="indefinite"&gt;&lt;/animate&gt;
 &lt;/cube&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Concept only · will not render</span><button type="button" class="copy">Copy concept</button></div>
+        <div class="card-foot"><span class="availability">Concept only · not functional yet</span><button type="button" class="copy">Copy concept</button></div>
       </article>
     </div>
   </section>
 
   <footer>
-    S3DVG is under active development. “In renderer” means the current source has a handler for that primitive; it does not imply every edge case is complete. Planned snippets are illustrative API concepts only.
+    S3DVG is under active development. Live examples use primitives handled by the current renderer; roadmap snippets are illustrative API concepts only.
     <br><br><a href="./src/s3dvg.js">View current renderer source</a> · <a href="https://github.com/niklas-h1y/S3DVG">GitHub repository</a>
   </footer>
 </main>
+<script type="module" src="./src/s3dvg.js"></script>
 <script>
   document.querySelectorAll(".copy").forEach(button => {
     button.addEventListener("click", async () => {
@@ -199,7 +214,7 @@
         area.select();
         const copied = document.execCommand("copy");
         area.remove();
-        button.textContent = copied ? "Copied!" : "Select code to copy";
+        button.textContent = copied ? "Copied!" : "Copy failed";
         if (copied) button.classList.add("copied");
       }
       window.setTimeout(() => {

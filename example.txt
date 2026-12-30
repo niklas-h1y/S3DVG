@@ -13,7 +13,7 @@
     s3d-vg { display: block; width: 100%; margin-top: 20px; }
     code { color: #93c5fd; }
   </style>
-  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@e405cc123327eee6d6fa986a7466e9963dbb2c0e/src/s3dvg.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@cb4abe85d8a227c4217837366a26b39c2419a675/src/s3dvg.js"></script>
 </head>
 <body>
 <main>

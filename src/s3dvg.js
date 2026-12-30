@@ -102,20 +102,26 @@ function parseTriples(value) {
   for(let i=0;i+2<values.length;i+=3)triples.push(values.slice(i,i+3));
   return triples;
 }
+const parsedColorCache=new Map();
 function colorWithLight(color, intensity) {
-  const value=color||"#8b5cf6",hex=value.replace("#","");
-  let channels;
-  if(/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(hex)){
-    const full=hex.length===3?hex.split("").map(x=>x+x).join(""):hex;
-    const n=parseInt(full,16);
-    channels=[(n>>16)&255,(n>>8)&255,n&255];
-  } else {
-    const rgb=value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-    if(!rgb)return value;
-    channels=[Number(rgb[1]),Number(rgb[2]),Number(rgb[3])];
+  const value=color||"#8b5cf6";
+  let channels=parsedColorCache.get(value);
+  if(channels===undefined){
+    const hex=value.replace("#","");
+    if(/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(hex)){
+      const full=hex.length===3?hex.split("").map(x=>x+x).join(""):hex;
+      const n=parseInt(full,16);
+      channels=[(n>>16)&255,(n>>8)&255,n&255];
+    }else{
+      const rgb=value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+      channels=rgb?[Number(rgb[1]),Number(rgb[2]),Number(rgb[3])]:null;
+    }
+    if(parsedColorCache.size>=256)parsedColorCache.clear();
+    parsedColorCache.set(value,channels);
   }
+  if(!channels)return value;
   const f=v=>Math.round(clamp(v*intensity,0,255));
-  return `rgb(${f(channels[0])},${f(channels[1])},${f(channels[2])})`;
+  return "rgb("+f(channels[0])+","+f(channels[1])+","+f(channels[2])+")";
 }
 
 class S3DVG extends HTMLElement {
@@ -273,8 +279,7 @@ class S3DVG extends HTMLElement {
     this.svg.addEventListener("pointerdown",e=>{
       const owner=ownerFromEvent(e);
       if(this._pointers.size===0){
-        const camera=this.querySelector("s3d-camera");
-        const orbit=camera?.getAttribute("orbit")==="true";
+        const orbit=this.camera.orbit;
         if(!orbit&&(!owner || owner.getAttribute("enabled")!=="true"))return;
         this._activeOwner=orbit?null:owner;
       } else if(!this._activeOwner || e.target!==this.svg && !owner) {

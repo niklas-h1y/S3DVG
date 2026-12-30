@@ -468,7 +468,7 @@ class S3DVG extends HTMLElement {
         textureShapeId=textureShapeIds.get(source);
       }
       const texture=imageNode&&imageSrc&&imageNodeIndex>=0&&(imageSide==="all"||imageSide===textureSide)
-        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),groupKey:`${imageNodeIndex}:${textureShapeId}:${textureSide}`,side:textureSide}
+        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),shapeType:(source.localName||source.tagName||"").toLowerCase(),groupKey:`${imageNodeIndex}:${textureShapeId}:${textureSide}`,side:textureSide}
         :null;
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.
@@ -820,7 +820,7 @@ class S3DVG extends HTMLElement {
       const key=item.texture.groupKey||item.texture.src;
       let group=textureGroups.get(key);
       if(!group){
-        group={src:item.texture.src,fit:item.texture.fit,opacity:item.texture.opacity,polygons:[],points:[]};
+        group={src:item.texture.src,fit:item.texture.fit,opacity:item.texture.opacity,shapeType:item.texture.shapeType,polygons:[],points:[]};
         textureGroups.set(key,group);
       }
       group.polygons.push(polygon);
@@ -859,8 +859,14 @@ class S3DVG extends HTMLElement {
         ty+=(bh-ih*scale)/2;
       }
       const patternId=`s3dvg-texture-${textureIndex++}`;
-      const pattern=el("pattern",{id:patternId,patternUnits:"userSpaceOnUse",patternContentUnits:"userSpaceOnUse",x,y,width:bw,height:bh});
-      const image=el("image",{x:tx,y:ty,width:iw*sx,height:ih*sy,opacity:group.opacity,preserveAspectRatio:"none"});
+      const isCube=group.shapeType==="cube";
+      const preserveAspectRatio=group.fit==="stretch"?"none":group.fit==="contain"?"xMidYMid meet":"xMidYMid slice";
+      const pattern=isCube
+        ?el("pattern",{id:patternId,patternUnits:"objectBoundingBox",patternContentUnits:"objectBoundingBox",x:0,y:0,width:1,height:1})
+        :el("pattern",{id:patternId,patternUnits:"userSpaceOnUse",patternContentUnits:"userSpaceOnUse",x,y,width:bw,height:bh});
+      const image=isCube
+        ?el("image",{x:0,y:0,width:1,height:1,opacity:group.opacity,preserveAspectRatio})
+        :el("image",{x:tx,y:ty,width:iw*sx,height:ih*sy,opacity:group.opacity,preserveAspectRatio:"none"});
       image.setAttribute("href",group.src);
       image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",group.src);
       pattern.append(image);

@@ -32,7 +32,7 @@ function num(node, name, fallback=0) {
   return Number.isFinite(v) ? v : fallback;
 }
 function parsePathData(d) {
-  const tokens=d.match(/[a-zA-Z]|[-+]?(?:\\d*\\.)?\\d+(?:e[-+]?\\d+)?/gi)||[];
+  const tokens=d.match(/[a-zA-Z]|[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi)||[];
   const points=[];let i=0,cmd="",x=0,y=0,start=null;
   while(i<tokens.length){
     if(/[a-z]/i.test(tokens[i]))cmd=tokens[i++];

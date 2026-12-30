@@ -233,16 +233,16 @@ class S3DVG extends HTMLElement {
         const nextDistance=Math.max(1,distance(points[0],points[1]));
         const nextMid=midpoint(points[0],points[1]);
         const g=this._gesture,owner=this._activeOwner;
-        if(permitted(owner,"zoom")){
-          this.camera.z=clamp(this.camera.z*g.distance/nextDistance,100,2400);
+        if(permitted(owner,"zoom")||this.camera.orbit){
+          this._zoomCamera(g.distance/nextDistance);
         }
         if(permitted(owner,"pan")){
           const dx=(nextMid.x-g.midpoint.x)*g.scale.x;
           const dy=(nextMid.y-g.midpoint.y)*g.scale.y;
           const focal=(this.svg.viewBox.baseVal.height/2)/Math.tan(rad(this.camera.fov)/2);
           const worldPerPixel=this.camera.projection==="orthographic"?1:this.camera.z/focal;
-          this.camera.x-=dx*worldPerPixel;
-          this.camera.y-=dy*worldPerPixel;
+          this.camera.x-=dx*worldPerPixel;this.camera.tx-=dx*worldPerPixel;
+          this.camera.y-=dy*worldPerPixel;this.camera.ty-=dy*worldPerPixel;
         }
         g.distance=nextDistance;
         g.midpoint=nextMid;
@@ -287,7 +287,7 @@ class S3DVG extends HTMLElement {
     this.svg.addEventListener("wheel",e=>{
       const owner=ownerFromEvent(e)||this._activeOwner;
       if(!permitted(owner,"zoom")&&!this.camera.orbit)return;
-      this.camera.z=clamp(this.camera.z*Math.exp(e.deltaY*.001),100,2400);
+      this._zoomCamera(Math.exp(e.deltaY*.001));
       this.render();
       e.preventDefault();
     },{passive:false});
@@ -306,7 +306,7 @@ class S3DVG extends HTMLElement {
       } else if(["+","=","-","_"].includes(e.key)){
         if(!owner||owner.getAttribute("allow-zoom")!=="false"){
           const factor=(e.key==="+"||e.key==="=")?0.9:1.1;
-          this.camera.z=clamp(this.camera.z*factor,100,2400);
+          this._zoomCamera(factor);
           this.render();
         }
         e.preventDefault();
@@ -366,10 +366,18 @@ class S3DVG extends HTMLElement {
       target.setAttribute(attribute,values[0]);
     }
   }
+  _zoomCamera(factor) {
+    const c=this.camera;
+    const distance=Math.hypot(c.x-c.tx,c.y-c.ty,c.z-c.tz);
+    const next=clamp(distance*factor,100,2400),scale=next/(distance||1);
+    c.x=c.tx+(c.x-c.tx)*scale;
+    c.y=c.ty+(c.y-c.ty)*scale;
+    c.z=c.tz+(c.z-c.tz)*scale;
+  }
   _cameraFromMarkup() {
     const c=this.querySelector("s3d-camera");
     if(!c){
-      this.camera={x:0,y:0,z:420,fov:45,projection:"perspective"};
+      this.camera={x:0,y:0,z:420,fov:45,projection:"perspective",tx:0,ty:0,tz:0,orbit:false};
       return;
     }
     this.camera.x=num(c,"x",0); this.camera.y=num(c,"y",0);
@@ -672,7 +680,8 @@ class S3DVG extends HTMLElement {
   }
   _project(p,w,h) {
     const c=this.camera,forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.z});
-    const right=normalize(cross({x:0,y:-1,z:0},forward));
+    const upReference=Math.abs(forward.y)>.999?{x:0,y:0,z:1}:{x:0,y:-1,z:0};
+    const right=normalize(cross(upReference,forward));
     const down=normalize(cross(right,forward));
     const delta={x:p.x-c.x,y:p.y-c.y,z:p.z-c.z};
     const x=delta.x*right.x+delta.y*right.y+delta.z*right.z;

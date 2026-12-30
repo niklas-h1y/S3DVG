@@ -294,30 +294,30 @@
         <div class="card-foot"><span class="availability">Closed paths · projected 3D text labels</span><button type="button" class="copy">Copy markup</button></div>
       </article>
       <article class="card">
-        <div class="card-top"><h3>10 · Animation</h3><span class="tag working">Live</span></div>
-        <p class="desc">Declarative, dependency-free motion for rotation and position attributes.</p>
+        <div class="card-top"><h3>10 · Geometry animation</h3><span class="tag working">Live</span></div>
+        <p class="desc">Animate primitive dimensions to regenerate and morph the actual 3D geometry frame by frame.</p>
         <div class="preview">
           <s3d-vg width="640" height="360" background="#0b1423">
             <light type="ambient" intensity=".32"></light>
             <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
             <pivotable enabled="true">
-              <cube width="105" height="105" depth="105" fill="#fbbf24" stroke="#92400e">
-                <animate attribute="rotation" from="0 0 0" to="0 360 0" duration="6s" repeat="indefinite"></animate>
-              </cube>
+              <sphere radius="35" segments="32" fill="#fbbf24" stroke="#92400e">
+                <animate attribute="radius" from="35" to="105" duration="2s" repeat="indefinite"></animate>
+              </sphere>
             </pivotable>
           </s3d-vg>
-          <div class="preview-note">Live preview · auto-rotates · drag to interact · pinch to zoom</div>
+          <div class="preview-note">Live geometry morph · drag to rotate · pinch to zoom</div>
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-wrap"><pre><code>&lt;script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@main/src/s3dvg.js"&gt;&lt;/script&gt;
 &lt;s3d-vg width="640" height="360"&gt;
   &lt;pivotable enabled="true"&gt;
-    &lt;cube width="105" height="105" depth="105" fill="#fbbf24"&gt;
-      &lt;animate attribute="rotation" from="0 0 0" to="0 360 0" duration="6s" repeat="indefinite"&gt;&lt;/animate&gt;
-    &lt;/cube&gt;
+    &lt;sphere radius="35" segments="32" fill="#fbbf24"&gt;
+      &lt;animate attribute="radius" from="35" to="105" duration="2s" repeat="indefinite"&gt;&lt;/animate&gt;
+    &lt;/sphere&gt;
   &lt;/pivotable&gt;
 &lt;/s3d-vg&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Live · rotation and position animation</span><button type="button" class="copy">Copy markup</button></div>
+        <div class="card-foot"><span class="availability">Live · radius, dimensions, and topology parameters</span><button type="button" class="copy">Copy markup</button></div>
       </article>
     </div>
   </section>

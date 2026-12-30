@@ -141,7 +141,20 @@ class S3DVG extends HTMLElement {
         )
       );
       if(cameraChanged)this._cameraFromMarkup();
-      this._scheduleRender();
+      // Animation already renders once per animation frame. Ignore the
+      // attribute records produced by that same animation tick to avoid
+      // scheduling a second full-scene render.
+      const needsRender=records.some(record=>{
+        if(record.type!=="attributes"||!record.attributeName)return true;
+        const animations=[...(record.target.children||[])].filter(node=>node.tagName?.toLowerCase()==="animate");
+        return !animations.some(animation=>{
+          const attribute=animation.getAttribute("attribute")||"";
+          return attribute===record.attributeName ||
+            (attribute==="rotation"&&["rotate-x","rotate-y","rotate-z"].includes(record.attributeName)) ||
+            (attribute==="position"&&["x","y","z"].includes(record.attributeName));
+        });
+      });
+      if(needsRender)this._scheduleRender();
     });
     this._observer.observe(this,{subtree:true,childList:true,attributes:true,characterData:true});
     // Wait until the browser has completed the current parse/upgrade cycle.

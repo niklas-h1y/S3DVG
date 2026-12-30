@@ -3,71 +3,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>S3DVG — Interactive feature showcase</title>
+  <title>S3DVG — Möbius Strip</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 24px; color: #e2e8f0; background: #080d1b; font: 15px system-ui, sans-serif; }
-    main { max-width: 1000px; margin: auto; }
-    h1 { margin: 0 0 8px; }
-    p { color: #aab8cf; line-height: 1.5; }
-    s3d-vg { display: block; width: 100%; margin-top: 20px; }
-    code { color: #93c5fd; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      color: #e2e8f0;
+      background: #080d1b;
+      font: 15px system-ui, sans-serif;
+    }
+    main { width: min(100%, 900px); text-align: center; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.5rem, 4vw, 2.2rem); }
+    p { margin: 0; color: #aab8cf; }
+    s3d-vg { display: block; width: 100%; margin-top: 16px; }
   </style>
   <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@9b9f5027a04f60b4e475267b54498a314788dc65/src/s3dvg.js"></script>
 </head>
 <body>
 <main>
-  <h1>S3DVG — live example</h1>
-  <p>Drag the scene to rotate it. Use the mouse wheel or pinch to zoom. This texture performance test batches each shape-side into a shared SVG pattern to reduce per-face DOM overhead. Images can be attached to shapes by ID using <code>&lt;s3d-image target="#shape-id"&gt;</code>.</p>
+  <h1>Möbius Strip</h1>
+  <p>Drag to rotate. Scroll or pinch to zoom.</p>
 
-  <s3d-vg width="960" height="720" background="#0b1020" image-textures="true" diagnostics="true" diagnostics-level="info">
-    <s3d-camera x="0" y="-35" z="650" fov="48" orbit="true" look-at="0 0 0"></s3d-camera>
-    <debug position="top-left" show="orientation camera stats culling textures rotation diagnostics"></debug>
-
-    <defs>
-      <linearGradient id="metal" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#bae6fd"></stop>
-        <stop offset="100%" stop-color="#1d4ed8"></stop>
-      </linearGradient>
-    </defs>
-
-    <light type="ambient" intensity="0.4"></light>
-    <light type="directional" x="-1" y="-1" z="1" intensity="0.8"></light>
-    <material shading="flat" specular="0.2" shininess="30"></material>
-
-    <!-- Images are batched by shape and side to reduce SVG element count. -->
-    <s3d-image target="#photo-cube" src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=800&q=80" side="all" fit="cover"></s3d-image>
-    <s3d-image target="#photo-sphere" src="https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=800&q=80" side="all" fit="cover"></s3d-image>
-    <s3d-image target="#photo-mesh" src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=80" side="all" fit="cover"></s3d-image>
+  <s3d-vg width="860" height="620" background="#080d1b">
+    <s3d-camera x="0" y="0" z="360" fov="50"></s3d-camera>
+    <light type="ambient" intensity="0.55"></light>
+    <light type="directional" x="-1" y="-1" z="1" intensity="0.75"></light>
 
     <pivotable enabled="true" allow-rotate="true" allow-zoom="true" allow-pan="true">
-      <cube id="photo-cube" x="-190" y="-20" z="0" width="125" height="125" depth="125" fill="url(#metal)" stroke="#dbeafe"></cube>
-
-      <sphere id="photo-sphere" x="0" y="-20" z="0" radius="78" segments="8" fill="#8b5cf6" stroke="#ddd6fe">
-      </sphere>
-
-      <!-- A custom mesh can also receive an image on selected faces. -->
-      <mesh id="photo-mesh" vertices="115 -85 0, 265 -85 0, 190 65 0, 190 -10 110" faces="0 1 3; 1 2 3; 2 0 3; 0 2 1" fill="#14b8a6" stroke="#ccfbf1"></mesh>
-
-      <!-- A sampled parametric helix generated directly from x(t), y(t), z(t). -->
-      <s3d-math mode="curve" x="Math.cos(t) * 80" y="t * 15" z="Math.sin(t) * 80" t-range="-6.28 6.28" steps="120" stroke="#f472b6" stroke-width="3"></s3d-math>
-      <s3d-math mode="parametric" x="(80 + v * Math.cos(u / 2)) * Math.cos(u)" y="v * Math.sin(u / 2)" z="(80 + v * Math.cos(u / 2)) * Math.sin(u)" u-range="0 6.283" v-range="-30 30" steps="32 8" fill="#a78bfa" stroke="#ddd6fe" stroke-width="0.8"></s3d-math>
-
+      <culling enabled="false"></culling>
+      <s3d-math
+        mode="parametric"
+        x="(80 + v * Math.cos(u / 2)) * Math.cos(u)"
+        y="v * Math.sin(u / 2)"
+        z="(80 + v * Math.cos(u / 2)) * Math.sin(u)"
+        u-range="0 6.283185307179586"
+        v-range="-30 30"
+        steps="64 12"
+        fill="#8b5cf6"
+        stroke="#ddd6fe"
+        stroke-width="1">
+      </s3d-math>
     </pivotable>
-
   </s3d-vg>
-
-  <!-- Diagnostics are enabled on this showcase. Open the browser developer console.
-       In JavaScript: document.querySelector("s3d-vg").getDiagnostics()
-       Clear stored entries: document.querySelector("s3d-vg").clearDiagnostics()
-       Change level: document.querySelector("s3d-vg").setDiagnostics(true, "warn")
-       Listen for structured events: addEventListener("s3dvg-diagnostic", e => console.log(e.detail))
-       Levels: info, warn, error. Recent entries are kept in a 200-message buffer.
-       Render metrics are rate-limited to one info entry per second.
-       Supported side values: front, back, left, right, top, bottom, all.
-       fit values: cover, contain, stretch. opacity ranges from 0 to 1.
-       Set target to the id of a cube, sphere, cylinder, cone, torus,
-       extrude, polygon, path, or mesh. -->
 </main>
 </body>
 </html>

@@ -25,6 +25,20 @@ function el(name, attrs={}) {
   for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,String(v));
   return node;
 }
+function cloneSVGNode(source) {
+  if(source.nodeType===3)return document.createTextNode(source.nodeValue||"");
+  if(source.nodeType!==1)return null;
+  const tagMap={lineargradient:"linearGradient",radialgradient:"radialGradient",clippath:"clipPath",textpath:"textPath",foreignobject:"foreignObject",feblend:"feBlend",fecolormatrix:"feColorMatrix",fecomponenttransfer:"feComponentTransfer",fecomposite:"feComposite",feconvolvematrix:"feConvolveMatrix",fediffuselighting:"feDiffuseLighting",fedistantlight:"feDistantLight",fedropshadow:"feDropShadow",feflood:"feFlood",fefunca:"feFuncA",fefuncb:"feFuncB",fefuncg:"feFuncG",fefuncr:"feFuncR",fegaussianblur:"feGaussianBlur",feimage:"feImage",femerge:"feMerge",femergenode:"feMergeNode",femorphology:"feMorphology",feoffset:"feOffset",fespecularlighting:"feSpecularLighting",fespotlight:"feSpotLight",fetile:"feTile",feturbulence:"feTurbulence"};
+  const attrMap={gradientunits:"gradientUnits",gradienttransform:"gradientTransform",spreadmethod:"spreadMethod",patternunits:"patternUnits",patterncontentunits:"patternContentUnits",preserveaspectratio:"preserveAspectRatio",filterunits:"filterUnits",primitiveunits:"primitiveUnits",stddeviation:"stdDeviation",specularconstant:"specularConstant",specularexponent:"specularExponent",limitingconeangle:"limitingConeAngle",markerwidth:"markerWidth",markerheight:"markerHeight",markerunits:"markerUnits",refx:"refX",refy:"refY",viewbox:"viewBox"};
+  const name=source.localName||source.tagName.toLowerCase();
+  const target=el(tagMap[name.toLowerCase()]||name);
+  for(const attr of [...source.attributes]){
+    const attrName=attrMap[attr.name.toLowerCase()]||attr.name;
+    target.setAttribute(attrName,attr.value);
+  }
+  for(const child of source.childNodes){const clone=cloneSVGNode(child);if(clone)target.append(clone);}
+  return target;
+}
 function num(node, name, fallback=0) {
   const raw=node.getAttribute(name);
   if(raw===null || raw.trim()==="") return fallback;
@@ -168,7 +182,11 @@ class S3DVG extends HTMLElement {
     this.svg=el("svg",{width,height,viewBox:`0 0 ${width} ${height}`,role:"img",tabindex:"0","aria-label":"Interactive 3D scene"});
     this.svg.style.background=this.getAttribute("background")||"transparent";
     const sourceDefs=this.querySelector("defs");
-    if(sourceDefs)this.svg.append(sourceDefs.cloneNode(true));
+    if(sourceDefs){
+      const defs=el("defs");
+      for(const child of sourceDefs.childNodes){const clone=cloneSVGNode(child);if(clone)defs.append(clone);}
+      this.svg.append(defs);
+    }
     this.shadowRoot.append(this.svg);
 
   }
@@ -356,8 +374,10 @@ class S3DVG extends HTMLElement {
       names.forEach((name,i)=>{if(values[i]!==undefined)target.setAttribute(name,values[i]);});
     } else if(attribute==="fill"||attribute==="stroke"){
       target.setAttribute(attribute,value);
+    } else if(attribute==="vertices"){
+      target.setAttribute(attribute,value);
     } else if([
-      "rotate-x","rotate-y","rotate-z","x","y","z","opacity",
+      "rotate-x","rotate-y","rotate-z","x","y","z","opacity","vertices",
       "radius","width","height","depth","segments","bottom-radius","top-radius",
       "major-radius","minor-radius","tube-segments","divisions","bevel","bevel-segments"
     ].includes(attribute)){

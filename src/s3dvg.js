@@ -238,10 +238,12 @@ class S3DVG extends HTMLElement {
       const owner=this.querySelector('pivotable[enabled="true"]');
       const step=5;
       if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","+","=","-","_"].includes(e.key)){
-        if(e.key==="ArrowLeft")owner?.setAttribute("rotate-y",num(owner,"rotate-y")-step);
-        else if(e.key==="ArrowRight")owner?.setAttribute("rotate-y",num(owner,"rotate-y")+step);
-        else if(e.key==="ArrowUp")owner?.setAttribute("rotate-x",num(owner,"rotate-x")-step);
-        else if(e.key==="ArrowDown")owner?.setAttribute("rotate-x",num(owner,"rotate-x")+step);
+        if(owner?.getAttribute("allow-rotate")!=="false"){
+          if(e.key==="ArrowLeft")owner?.setAttribute("rotate-y",num(owner,"rotate-y")-step);
+          else if(e.key==="ArrowRight")owner?.setAttribute("rotate-y",num(owner,"rotate-y")+step);
+          else if(e.key==="ArrowUp")owner?.setAttribute("rotate-x",num(owner,"rotate-x")-step);
+          else if(e.key==="ArrowDown")owner?.setAttribute("rotate-x",num(owner,"rotate-x")+step);
+        }
         else if(e.key==="+"||e.key==="=")this.camera.z=clamp(this.camera.z*.9,100,2400);
         else this.camera.z=clamp(this.camera.z*1.1,100,2400);
         this.render();
@@ -432,7 +434,7 @@ class S3DVG extends HTMLElement {
       for(let i=0;i<segments;i++)for(let j=0;j<tubeSegments;j++){
         const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments;
         const v0=j*2*Math.PI/tubeSegments,v1=(j+1)*2*Math.PI/tubeSegments;
-        pushFace([point(u0,v0),point(u1,v0),point(u1,v1),point(u0,v1)],fill,stroke,opacity,node.closest("pivotable"),node);
+        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity,node.closest("pivotable"),node);
       }
     });
     this.querySelectorAll("ground").forEach(node=>{

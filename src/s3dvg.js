@@ -632,19 +632,22 @@ class S3DVG extends HTMLElement {
       const bottomRadius=Math.max(0,num(node,"bottom-radius",node.tagName.toLowerCase()==="cone"?radius:radius));
       const topRadius=Math.max(0,num(node,"top-radius",node.tagName.toLowerCase()==="cone"?0:radius));
       const fill=node.getAttribute("fill")||"#14b8a6",stroke=node.getAttribute("stroke")||"none",opacity=num(node,"opacity",1);
-      const bottom=[],top=[];
-      for(let i=0;i<segments;i++){
-        const a=i*2*Math.PI/segments;
-        bottom.push({x:x+bottomRadius*Math.cos(a),y:y+h/2,z:z+bottomRadius*Math.sin(a)});
-        top.push({x:x+topRadius*Math.cos(a),y:y-h/2,z:z+topRadius*Math.sin(a)});
-      }
-      for(let i=0;i<segments;i++){
-        const next=(i+1)%segments;
-        const face=topRadius===0?[bottom[i],bottom[next],top[i]]:[bottom[i],bottom[next],top[next],top[i]];
-        pushFace(face,fill,stroke,opacity,node.closest("pivotable"),node);
-      }
-      if(bottomRadius>0)pushFace([...bottom].reverse(),fill,stroke,opacity,node.closest("pivotable"),node);
-      if(topRadius>0)pushFace(top,fill,stroke,opacity,node.closest("pivotable"),node);
+      const geometry=cachedPrimitive(`cylinder:${h}:${bottomRadius}:${topRadius}:${segments}`,()=>{
+        const bottom=[],top=[],faces=[];
+        for(let i=0;i<segments;i++){
+          const a=i*2*Math.PI/segments;
+          bottom.push({x:bottomRadius*Math.cos(a),y:h/2,z:bottomRadius*Math.sin(a)});
+          top.push({x:topRadius*Math.cos(a),y:-h/2,z:topRadius*Math.sin(a)});
+        }
+        for(let i=0;i<segments;i++){
+          const next=(i+1)%segments;
+          faces.push(topRadius===0?[bottom[i],bottom[next],top[i]]:[bottom[i],bottom[next],top[next],top[i]]);
+        }
+        if(bottomRadius>0)faces.push([...bottom].reverse());
+        if(topRadius>0)faces.push(top);
+        return faces;
+      });
+      for(const face of geometry)pushFace(face.map(p=>({x:p.x+x,y:p.y+y,z:p.z+z})),fill,stroke,opacity,node.closest("pivotable"),node);
     });
     this.querySelectorAll("torus").forEach(node=>{
       const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");

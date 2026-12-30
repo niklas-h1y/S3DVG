@@ -761,26 +761,11 @@ class S3DVG extends HTMLElement {
       }
       const pts=item.vertices.map(p=>this._project(p,w,h));
       if(pts.some(p=>!p))continue;
-      let faceFill=item.fill,faceOpacity=item.opacity;
-      if(item.texture?.src){
-        const patternId=`s3dvg-texture-${textureIndex++}`;
-        // Use the polygon's own bounding box as the texture coordinate space.
-        // This avoids partial/offset image tiles when faces move or rotate.
-        const pattern=el("pattern",{
-          id:patternId,patternUnits:"objectBoundingBox",patternContentUnits:"objectBoundingBox",
-          x:0,y:0,width:1,height:1,viewBox:"0 0 1 1",
-          preserveAspectRatio:item.texture.fit==="stretch"?"none":item.texture.fit==="contain"?"xMidYMid meet":"xMidYMid slice"
-        });
-        pattern.append(el("image",{
-          href:item.texture.src,x:0,y:0,width:1,height:1,
-          preserveAspectRatio:item.texture.fit==="stretch"?"none":item.texture.fit==="contain"?"xMidYMid meet":"xMidYMid slice"
-        }));
-        textureDefs.append(pattern);faceFill=`url(#${patternId})`;faceOpacity*=item.texture.opacity;
-      }
+      const pointString=pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
       const attrs={
-        points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),
-        fill:faceFill,stroke:item.stroke==="seamless"?item.fill:item.stroke,
-        "stroke-width":item.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:faceOpacity
+        points:pointString,
+        fill:item.fill,stroke:item.stroke==="seamless"?item.fill:item.stroke,
+        "stroke-width":item.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:item.opacity
       };
       if(item.filter)attrs.filter=item.filter;
       if(item.dash)attrs["stroke-dasharray"]=item.dash;
@@ -789,7 +774,26 @@ class S3DVG extends HTMLElement {
         attrs["data-drag-index"]=index;
         attrs.style="cursor:grab";
       }
-      this.svg.append(el("polygon",attrs));
+      if(item.texture?.src){
+        const textureId=`s3dvg-clip-${textureIndex++}`;
+        const clip=el("clipPath",{id:textureId,clipPathUnits:"userSpaceOnUse"});
+        clip.append(el("polygon",{points:pointString}));
+        textureDefs.append(clip);
+        // Keep the material color visible while an external image is loading or blocked.
+        this.svg.append(el("polygon",attrs));
+        const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+        const x=Math.min(...xs),y=Math.min(...ys);
+        const width=Math.max(1,Math.max(...xs)-x),height=Math.max(1,Math.max(...ys)-y);
+        const preserve=item.texture.fit==="stretch"?"none":item.texture.fit==="contain"?"xMidYMid meet":"xMidYMid slice";
+        const image=el("image",{x,y,width,height,opacity:item.texture.opacity,"clip-path":`url(#${textureId})`,"preserveAspectRatio":preserve});
+        image.setAttribute("href",item.texture.src);
+        image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",item.texture.src);
+        this.svg.append(image);
+        const outline=el("polygon",{...attrs,fill:"none"});
+        this.svg.append(outline);
+      } else {
+        this.svg.append(el("polygon",attrs));
+      }
     }
     if(textureDefs.childNodes.length)this.svg.prepend(textureDefs);
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));

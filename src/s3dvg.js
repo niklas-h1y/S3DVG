@@ -514,22 +514,27 @@ class S3DVG extends HTMLElement {
           // coordinates can fall on an SVG pattern's outer edge.
           v:clamp(Math.acos(clamp((p.y-sy)/radius,-1,1))/Math.PI,.0001,.9999)
         }));
-      } else if(texture&&(shapeType==="mesh"||shapeType==="cube")){
-        // Map each planar face in object space. Mesh UVs use the complete
-        // vertex bounds on that face's dominant plane, so adjacent faces
-        // sample a consistent portion of the source image. Cube faces use
-        // their own bounds so each side receives a full image.
+      } else if(texture&&shapeType==="mesh"){
+        // Project each mesh face onto its dominant local plane, using the
+        // complete mesh bounds so the texture stays anchored in object space.
+        const meshVertices=parseTriples(source.getAttribute("vertices")||"").map(([x,y,z])=>({x,y,z}));
         const axis=Math.abs(localNormal.z)>=Math.abs(localNormal.x)&&Math.abs(localNormal.z)>=Math.abs(localNormal.y)
           ?["x","y"]
           :Math.abs(localNormal.x)>=Math.abs(localNormal.y)?["z","y"]:["x","z"];
-        const meshVertices=shapeType==="mesh"
-          ?parseTriples(source.getAttribute("vertices")||"").map(([x,y,z])=>({x,y,z}))
-          :vertices;
         const values=meshVertices.map(p=>[p[axis[0]],p[axis[1]]]);
         const minA=Math.min(...values.map(p=>p[0])),maxA=Math.max(...values.map(p=>p[0]));
         const minB=Math.min(...values.map(p=>p[1])),maxB=Math.max(...values.map(p=>p[1]));
         const rangeA=Math.max(1e-8,maxA-minA),rangeB=Math.max(1e-8,maxB-minB);
         texture.uv=vertices.map(p=>({u:(p[axis[0]]-minA)/rangeA,v:1-(p[axis[1]]-minB)/rangeB}));
+      } else if(texture&&shapeType==="cube"&&vertices.length===4){
+        // Each cube face is a quad: map its four actual projected corners
+        // through two affine triangles rather than a screen-space pattern.
+        texture.uv=[
+          {u:0,v:0},
+          {u:1,v:0},
+          {u:1,v:1},
+          {u:0,v:1}
+        ];
       }
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.

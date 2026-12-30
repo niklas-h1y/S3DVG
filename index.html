@@ -45,36 +45,36 @@
 <main>
   <div class="eyebrow">S3DVG · Live demo gallery</div>
   <h1>Build in 3D.<br><span>Stay in HTML.</span></h1>
-  <p class="intro">Explore live, interactive examples of the primitives already supported by the renderer. Drag each preview to orbit, scroll to zoom, then copy the exact markup to use in your own page.</p>
+  <p class="intro">Explore live examples of supported primitives. Drag objects wrapped in &lt;draggable enabled="true"&gt; around the preview, then copy the markup for your page.</p>
 
   <aside class="notice">
     <div aria-hidden="true">✦</div>
     <div><strong>Early engine — some features are still in progress</strong>
-      The first examples below use primitives currently implemented in the renderer. The roadmap examples are concept snippets only and are not expected to render yet.
+      The first examples use implemented primitives. Set enabled="false" to make a draggable object fixed. Roadmap examples are concept snippets only.
     </div>
   </aside>
 
   <section aria-labelledby="available-title">
-    <div class="section-head"><div><h2 id="available-title">Live examples</h2><p>Each preview runs the same markup shown in its copyable snippet.</p></div></div>
+    <div class="section-head"><div><h2 id="available-title">Live examples</h2><p>Drag the object itself; no orbit or zoom controls are used.</p></div></div>
     <div class="grid">
       <article class="card">
         <div class="card-top"><h3>01 · Cube</h3><span class="tag working">Live</span></div>
         <p class="desc">A box defined by its center and three dimensions.</p>
         <div class="preview">
-          <s3dvg width="640" height="360" controls="orbit" background="#0b1423">
-            <camera z="420" fov="45"></camera>
+          <s3dvg width="640" height="360" background="#0b1423">
             <light type="ambient" intensity=".3"></light>
             <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
-            <cube x="0" y="0" z="0" width="150" height="150" depth="150" fill="#3b82f6"></cube>
+            <draggable enabled="true"><cube x="0" y="0" z="0" width="150" height="150" depth="150" fill="#3b82f6"></cube></draggable>
           </s3dvg>
-          <div class="preview-note">Interactive preview · drag to orbit · scroll to zoom</div>
+          <div class="preview-note">Live preview · drag the object</div>
         </div>
         <div class="code-label">Copyable markup</div>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360" controls="orbit"&gt;
-  &lt;camera z="420" fov="45"&gt;&lt;/camera&gt;
+        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
   &lt;light type="ambient" intensity=".3"&gt;&lt;/light&gt;
   &lt;light type="directional" x="-1" y="-1" z="1" intensity=".9"&gt;&lt;/light&gt;
+  &lt;draggable enabled="true"&gt;
   &lt;cube x="0" y="0" z="0" width="150" height="150" depth="150" fill="#3b82f6"&gt;&lt;/cube&gt;
+&lt;/draggable&gt;
 &lt;/s3dvg&gt;</code></pre></div>
         <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
       </article>
@@ -83,20 +83,20 @@
         <div class="card-top"><h3>02 · Sphere</h3><span class="tag working">Live</span></div>
         <p class="desc">A faceted sphere generated from radius and segment counts.</p>
         <div class="preview">
-          <s3dvg width="640" height="360" controls="orbit" background="#0b1423">
-            <camera z="420"></camera>
+          <s3dvg width="640" height="360" background="#0b1423">
             <light type="ambient" intensity=".35"></light>
             <light type="directional" x="-1" y="-1" z="1" intensity=".85"></light>
-            <sphere x="0" y="0" z="0" radius="105" segments="24" fill="#a78bfa"></sphere>
+            <draggable enabled="true"><sphere x="0" y="0" z="0" radius="105" segments="24" fill="#a78bfa"></sphere></draggable>
           </s3dvg>
-          <div class="preview-note">Interactive preview · drag to orbit · scroll to zoom</div>
+          <div class="preview-note">Live preview · drag the object</div>
         </div>
         <div class="code-label">Copyable markup</div>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360" controls="orbit"&gt;
-  &lt;camera z="420"&gt;&lt;/camera&gt;
+        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
   &lt;light type="ambient" intensity=".35"&gt;&lt;/light&gt;
   &lt;light type="directional" x="-1" y="-1" z="1" intensity=".85"&gt;&lt;/light&gt;
+  &lt;draggable enabled="true"&gt;
   &lt;sphere x="0" y="0" z="0" radius="105" segments="24" fill="#a78bfa"&gt;&lt;/sphere&gt;
+&lt;/draggable&gt;
 &lt;/s3dvg&gt;</code></pre></div>
         <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
       </article>
@@ -105,20 +105,20 @@
         <div class="card-top"><h3>03 · Cylinder</h3><span class="tag working">Live</span></div>
         <p class="desc">A cylinder with adjustable radius, height, and radial segments.</p>
         <div class="preview">
-          <s3dvg width="640" height="360" controls="orbit" background="#0b1423">
-            <camera z="420"></camera>
+          <s3dvg width="640" height="360" background="#0b1423">
             <light type="ambient" intensity=".3"></light>
             <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
-            <cylinder x="0" y="0" z="0" radius="65" height="180" segments="32" fill="#2dd4bf"></cylinder>
+            <draggable enabled="true"><cylinder x="0" y="0" z="0" radius="65" height="180" segments="32" fill="#2dd4bf"></cylinder></draggable>
           </s3dvg>
-          <div class="preview-note">Interactive preview · drag to orbit · scroll to zoom</div>
+          <div class="preview-note">Live preview · drag the object</div>
         </div>
         <div class="code-label">Copyable markup</div>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360" controls="orbit"&gt;
-  &lt;camera z="420"&gt;&lt;/camera&gt;
+        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
   &lt;light type="ambient" intensity=".3"&gt;&lt;/light&gt;
   &lt;light type="directional" x="-1" y="-1" z="1" intensity=".9"&gt;&lt;/light&gt;
+  &lt;draggable enabled="true"&gt;
   &lt;cylinder x="0" y="0" z="0" radius="65" height="180" segments="32" fill="#2dd4bf"&gt;&lt;/cylinder&gt;
+&lt;/draggable&gt;
 &lt;/s3dvg&gt;</code></pre></div>
         <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
       </article>
@@ -127,18 +127,18 @@
         <div class="card-top"><h3>04 · Custom polygon</h3><span class="tag working">Live</span></div>
         <p class="desc">A 3D face using space-separated x,y,z coordinate triples.</p>
         <div class="preview">
-          <s3dvg width="640" height="360" controls="orbit" background="#0b1423">
-            <camera z="420"></camera>
+          <s3dvg width="640" height="360" background="#0b1423">
             <light type="ambient" intensity=".4"></light>
-            <polygon fill="#fb923c" stroke="#ffedd5" points="-100,-70,0 100,-70,0 0,100,0"></polygon>
+            <draggable enabled="true"><polygon fill="#fb923c" stroke="#ffedd5" points="-100,-70,0 100,-70,0 0,100,0"></polygon></draggable>
           </s3dvg>
-          <div class="preview-note">Interactive preview · drag to orbit · scroll to zoom</div>
+          <div class="preview-note">Live preview · drag the object</div>
         </div>
         <div class="code-label">Copyable markup</div>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360" controls="orbit"&gt;
-  &lt;camera z="420"&gt;&lt;/camera&gt;
+        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
   &lt;light type="ambient" intensity=".4"&gt;&lt;/light&gt;
+  &lt;draggable enabled="true"&gt;
   &lt;polygon fill="#fb923c" stroke="#ffedd5" points="-100,-70,0 100,-70,0 0,100,0"&gt;&lt;/polygon&gt;
+&lt;/draggable&gt;
 &lt;/s3dvg&gt;</code></pre></div>
         <div class="card-foot"><span class="availability">Current renderer primitive</span><button type="button" class="copy">Copy markup</button></div>
       </article>

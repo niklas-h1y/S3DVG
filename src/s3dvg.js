@@ -216,7 +216,7 @@ class S3DVG extends HTMLElement {
     this.querySelectorAll("extrude").forEach(node=>{
       const shape=node.querySelector("shape");
       if(!shape)return;
-      const raw=(shape.getAttribute("points")||"").trim().split(/\\s+/)
+      const raw=(shape.getAttribute("points")||"").trim().split(/\s+/)
         .map(pair=>pair.split(",").map(Number))
         .filter(pair=>pair.length===2&&pair.every(Number.isFinite));
       if(raw.length<3)return;

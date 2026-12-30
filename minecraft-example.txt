@@ -23,7 +23,7 @@ kbd{background:#1e293b;border:1px solid #475569;border-radius:4px;padding:1px 5p
 <body>
 <main>
 <h1>Blockworld — S3DVG performance test</h1>
-<p>A small Minecraft-inspired voxel sandbox. Move around, look, break and place blocks. Increase the world size to stress-test SVG rendering.</p>
+<p>A small Minecraft-inspired voxel sandbox. Explore in third person with a visible player avatar. Move, jump, look, break and place blocks. Increase the world size to stress-test SVG rendering.</p>
 <div class="toolbar">
 <label>World size <select id="worldSize"><option value="12">Small · 12 × 12</option><option value="18">Medium · 18 × 18</option><option value="24">Large · 24 × 24</option></select></label>
 <button id="reset">Regenerate world</button><button id="break">Break block</button><button id="place">Place block</button>
@@ -37,11 +37,19 @@ kbd{background:#1e293b;border:1px solid #475569;border-radius:4px;padding:1px 5p
   <outlines enabled="false"></outlines>
   <!-- No pivotable wrapper: the game updates the camera manually. -->
   <group id="world"></group>
+  <group id="playerAvatar" translate="0 -28 0">
+    <mesh fill="#2563eb" stroke="none"
+      vertices="-12 0 -9 12 0 -9 12 42 -9 -12 42 -9 -12 0 9 12 0 9 12 42 9 -12 42 9"
+      faces="0 1 2 3;4 7 6 5;0 4 5 1;3 2 6 7;0 3 7 4;1 5 6 2"></mesh>
+    <mesh fill="#f1c27d" stroke="none"
+      vertices="-10 42 -10 10 42 -10 10 62 -10 -10 62 -10 -10 42 10 10 42 10 10 62 10 -10 62 10"
+      faces="0 1 2 3;4 7 6 5;0 4 5 1;3 2 6 7;0 3 7 4;1 5 6 2"></mesh>
+  </group>
 </s3d-vg>
 <div class="help">
 <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
 <span>Drag to look · I/J/K/L or arrow keys to look manually</span>
-<span><kbd>Space</kbd> jump</span>
+<span><kbd>Space</kbd> jump</span><span>Visible third-person player</span>
 <span><kbd>Click</kbd> break targeted block</span>
 <span><kbd>Shift</kbd> move faster</span>
 </div>
@@ -52,7 +60,7 @@ kbd{background:#1e293b;border:1px solid #475569;border-radius:4px;padding:1px 5p
 <script>
 (()=>{
 const scene=document.getElementById("game"),world=document.getElementById("world"),camera=scene.querySelector("s3d-camera");
-const sizeSelect=document.getElementById("worldSize"),stats=document.getElementById("stats");
+const sizeSelect=document.getElementById("worldSize"),stats=document.getElementById("stats"),avatar=scene.querySelector("#playerAvatar");
 const BLOCK=40,keys=new Set(),blocks=new Map();
 let worldSize=12,player={x:0,z:240,y:-28,yaw:0,pitch:0,vy:0,onGround:true},drag=null,wasDragged=false,lastTime=0,frames=0,fps=0,lastFps=performance.now();
 const keyOf=(x,y,z)=>x+","+y+","+z;
@@ -156,8 +164,14 @@ function buildWorld(){
 }
 function updateCamera(){
  const cp=Math.cos(player.pitch),sp=Math.sin(player.pitch);
- camera.setAttribute("x",player.x.toFixed(2));camera.setAttribute("y",player.y.toFixed(2));camera.setAttribute("z",player.z.toFixed(2));
- camera.setAttribute("look-at",(player.x+Math.sin(player.yaw)*cp).toFixed(2)+" "+(player.y+sp).toFixed(2)+" "+(player.z-Math.cos(player.yaw)*cp).toFixed(2));
+ const cameraDistance=170,cameraHeight=92;
+ const cx=player.x-Math.sin(player.yaw)*cameraDistance;
+ const cy=player.y-cameraHeight;
+ const cz=player.z+Math.cos(player.yaw)*cameraDistance;
+ camera.setAttribute("x",cx.toFixed(2));camera.setAttribute("y",cy.toFixed(2));camera.setAttribute("z",cz.toFixed(2));
+ camera.setAttribute("look-at",(player.x+Math.sin(player.yaw)*cp*25).toFixed(2)+" "+(player.y+28+sp*25).toFixed(2)+" "+(player.z-Math.cos(player.yaw)*cp*25).toFixed(2));
+ avatar.setAttribute("translate",player.x.toFixed(2)+" "+player.y.toFixed(2)+" "+player.z.toFixed(2));
+ avatar.setAttribute("rotate","0 "+(player.yaw*180/Math.PI).toFixed(2)+" 0");
 }
 function rayBlock(){
  const cp=Math.cos(player.pitch),sp=Math.sin(player.pitch),dx=Math.sin(player.yaw)*cp,dy=sp,dz=-Math.cos(player.yaw)*cp;

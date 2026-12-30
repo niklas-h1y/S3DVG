@@ -53,16 +53,23 @@ class S3DVG extends HTMLElement {
     this._frame=0;
   }
   connectedCallback() {
-    // HTML parsers can connect a custom element before its child markup is parsed.
-    // Defer the first scene read so all declarative primitives are present.
-    queueMicrotask(() => {
+    // Wait until the browser has completed the current parse/upgrade cycle.
+    // A frame boundary is later than a microtask and avoids reading a partial scene.
+    this._scheduleInitialization();
+  }
+  attributeChangedCallback() {
+    if(this.isConnected) this._scheduleInitialization();
+  }
+  _scheduleInitialization() {
+    if(this._initFrame) cancelAnimationFrame(this._initFrame);
+    this._initFrame=requestAnimationFrame(() => {
+      this._initFrame=0;
       if(!this.isConnected)return;
       this._build();
       this._bindDragging();
       this.render();
     });
   }
-  attributeChangedCallback() { if(this.isConnected){this._build();this.render();} }
   _build() {
     const width=Math.max(1,num(this,"width",700));
     const height=Math.max(1,num(this,"height",500));

@@ -466,7 +466,7 @@ class S3DVG extends HTMLElement {
     };
     this.querySelectorAll("mesh").forEach(node=>{
       const vertices=parseTriples(node.getAttribute("vertices")||"").map(([x,y,z])=>({x,y,z}));
-      const faces=(node.getAttribute("faces")||"").trim().split(/[;]+/).map(face=>face.trim().split(/[\\s,]+/).map(Number));
+      const faces=(node.getAttribute("faces")||"").trim().split(/[;]+/).map(face=>face.trim().split(/[\s,]+/).map(Number));
       for(const face of faces){
         if(face.length<3||!face.every(i=>Number.isInteger(i)&&i>=0&&i<vertices.length))continue;
         pushFace(face.map(i=>vertices[i]),node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("pivotable"),node);

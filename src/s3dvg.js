@@ -476,10 +476,10 @@ class S3DVG extends HTMLElement {
     const sceneRotate=makeRotator(this.rotation.x,this.rotation.y,this.rotation.z);
     const debugStats={tested:0,culled:0,visible:0,textured:0,chunkCulled:0};
     // Conservative camera-frustum tests on 8x8 procedural surface chunks.
-    // This never removes faces based on winding/front-facing direction.
+    // These tests never reject a face because of its winding/front-facing direction.
     const vb=this.svg?.viewBox?.baseVal;
     const viewWidth=vb?.width||num(this,"width",700),viewHeight=vb?.height||num(this,"height",500);
-    const cam=this.camera,forward=normalize({x:cam.tx-cam.x,y:cam.ty-cam.y,z:cam.tz-cam.z});
+    const cam=this.camera,forward=normalize({x:cam.tx-cam.x,y:cam.ty-cam.y,z:cam.tz-c.z});
     const upRef=Math.abs(forward.y)>.999?{x:0,y:0,z:1}:{x:0,y:-1,z:0};
     const right=normalize(cross(upRef,forward)),down=normalize(cross(right,forward));
     const tanHalf=Math.tan(rad(cam.fov)/2),aspect=viewWidth/viewHeight;
@@ -678,7 +678,7 @@ class S3DVG extends HTMLElement {
         const p=sceneRotate(vertices[i]);world[i]=p;
         centerX+=p.x/vertices.length;centerY+=p.y/vertices.length;centerZ+=p.z/vertices.length;
       }
-      const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[1])));
+      const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));
       const center={x:centerX,y:centerY,z:centerZ};
       const toCamera=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
       const facing=n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z;
@@ -726,7 +726,7 @@ class S3DVG extends HTMLElement {
       let geometry=this._meshCache.get(node);
       if(!geometry||geometry.signature!==signature){
         const vertices=parseTriples(vertexText).map(([x,y,z])=>({x,y,z}));
-        const faces=faceText.trim().split(/[;]+/).map(face=>face.trim().split(/[\\s,]+/).map(Number));
+        const faces=faceText.trim().split(/[;]+/).map(face=>face.trim().split(/[\s,]+/).map(Number));
         geometry={signature,vertices,faces};this._meshCache.set(node,geometry);
       }
       for(const face of geometry.faces){
@@ -743,55 +743,80 @@ class S3DVG extends HTMLElement {
           const values=(node.getAttribute(attribute)||fallback).trim().split(/[ ,]+/).map(Number);
           return values.length===2&&values.every(Number.isFinite)&&values[0]!==values[1]?values:null;
         };
-        const xRange=parseRange("x-range","-100 100");
-        const zRange=parseRange("z-range","-100 100");
+        const xRange=parseRange("x-range","-100 100"),zRange=parseRange("z-range","-100 100");
         const stepValues=(node.getAttribute("steps")||"32 32").trim().split(/[ ,]+/).map(Number);
         if(!xRange||!zRange||stepValues.length<1||stepValues.length>2||!stepValues.every(Number.isFinite)){
-          this._diag("warn","Invalid s3d-math surface ranges or steps",{xRange:node.getAttribute("x-range"),zRange:node.getAttribute("z-range"),steps:node.getAttribute("steps")});
-          return;
+          this._diag("warn","Invalid s3d-math surface ranges or steps",{xRange:node.getAttribute("x-range"),zRange:node.getAttribute("z-range"),steps:node.getAttribute("steps")});return;
         }
-        const dragging=this.drag!==null||this._gesture!==null;
-        const detailScale=dragging?2:1;
+        const dragging=this.drag!==null||this._gesture!==null,detailScale=dragging?2:1;
         const xSteps=Math.max(2,Math.round(clamp(stepValues[0],2,240)/detailScale));
         const zSteps=Math.max(2,Math.round(clamp(stepValues[1]??stepValues[0],2,240)/detailScale));
-        const expression=node.getAttribute("y")||"0";
-        const signature=JSON.stringify([expression,xRange,zRange,xSteps,zSteps]);
+        const expression=node.getAttribute("y")||"0",signature=JSON.stringify([expression,xRange,zRange,xSteps,zSteps]);
         this._mathGeometryCache??=new WeakMap();
         let cached=this._mathGeometryCache.get(node);
         if(!cached||cached.signature!==signature){
           let evaluate;
-          try{
-            evaluate=new Function("x","z","Math",'"use strict"; return ('+expression+');');
-          }catch(error){
-            this._diag("error","Invalid s3d-math surface expression",{expression,error:String(error)});
-            return;
-          }
+          try{evaluate=new Function("x","z","Math",'"use strict"; return ('+expression+');');}
+          catch(error){this._diag("error","Invalid s3d-math surface expression",{expression,error:String(error)});return;}
           const grid=[];
           try{
             for(let i=0;i<=xSteps;i++){
-              const x=xRange[0]+(xRange[1]-xRange[0])*i/xSteps;
-              const row=[];
+              const x=xRange[0]+(xRange[1]-xRange[0])*i/xSteps,row=[];
               for(let j=0;j<=zSteps;j++){
-                const z=zRange[0]+(zRange[1]-zRange[0])*j/zSteps;
-                const y=Number(evaluate(x,z,Math));
+                const z=zRange[0]+(zRange[1]-zRange[0])*j/zSteps,y=Number(evaluate(x,z,Math));
                 if(!Number.isFinite(y))throw new Error("Expression returned a non-finite height");
                 row.push({x,y,z});
               }
               grid.push(row);
             }
-          }catch(error){
-            this._diag("error","s3d-math surface evaluation failed",{expression,error:String(error)});
-            return;
-          }
-          cached={signature,grid};
-          this._mathGeometryCache.set(node,cached);
+          }catch(error){this._diag("error","s3d-math surface evaluation failed",{expression,error:String(error)});return;}
+          cached={signature,grid};this._mathGeometryCache.set(node,cached);
         }
-        const grid=cached.grid;
-        const fill=node.getAttribute("fill")||"#8b5cf6";
-        const stroke=node.getAttribute("stroke")||"none";
-        const opacity=num(node,"opacity",1);
-        const owner=node.closest("pivotable");
-        const chunkSize=8;
+        const grid=cached.grid,fill=node.getAttribute("fill")||"#8b5cf6",stroke=node.getAttribute("stroke")||"none";
+        const opacity=num(node,"opacity",1),owner=node.closest("pivotable"),chunkSize=8;
+        for(let ci=0;ci<xSteps;ci+=chunkSize)for(let cj=0;cj<zSteps;cj+=chunkSize){
+          const ie=Math.min(xSteps,ci+chunkSize),je=Math.min(zSteps,cj+chunkSize);
+          if(chunkOutside(grid,ci,ie,cj,je,node,owner)){debugStats.chunkCulled++;continue;}
+          for(let i=ci;i<ie;i++)for(let j=cj;j<je;j++)
+            pushFace([grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]],fill,stroke,opacity,owner,node);
+        }
+        return;
+      }
+      if(mode==="parametric"){
+        const parseRange=(attribute,fallback)=> {
+          const values=(node.getAttribute(attribute)||fallback).trim().split(/[ ,]+/).map(Number);
+          return values.length===2&&values.every(Number.isFinite)&&values[0]!==values[1]?values:null;
+        };
+        const uRange=parseRange("u-range","0 6.283185307179586"),vRange=parseRange("v-range","-30 30");
+        const stepValues=(node.getAttribute("steps")||"32 8").trim().split(/[ ,]+/).map(Number);
+        if(!uRange||!vRange||stepValues.length!==2||!stepValues.every(Number.isFinite)){
+          this._diag("warn","Invalid s3d-math parametric ranges or steps",{uRange:node.getAttribute("u-range"),vRange:node.getAttribute("v-range"),steps:node.getAttribute("steps")});return;
+        }
+        const uSteps=Math.round(clamp(stepValues[0],2,240)),vSteps=Math.round(clamp(stepValues[1],2,120));
+        const expressions=["x","y","z"].map(axis=>node.getAttribute(axis)||"0");
+        const signature=JSON.stringify(["parametric",expressions,uRange,vRange,uSteps,vSteps]);
+        this._mathGeometryCache??=new WeakMap();
+        let cached=this._mathGeometryCache.get(node);
+        if(!cached||cached.signature!==signature){
+          let evaluators;
+          try{evaluators=expressions.map(expression=>new Function("u","v","Math",'"use strict"; return ('+expression+');'));}
+          catch(error){this._diag("error","Invalid s3d-math parametric expression",{expressions,error:String(error)});return;}
+          const grid=[];
+          try{
+            for(let i=0;i<=uSteps;i++){
+              const u=uRange[0]+(uRange[1]-uRange[0])*i/uSteps,row=[];
+              for(let j=0;j<=vSteps;j++){
+                const v=vRange[0]+(vRange[1]-vRange[0])*j/vSteps,values=evaluators.map(evaluate=>Number(evaluate(u,v,Math)));
+                if(!values.every(Number.isFinite))throw new Error("Expression returned a non-finite coordinate");
+                row.push({x:values[0],y:values[1],z:values[2]});
+              }
+              grid.push(row);
+            }
+          }catch(error){this._diag("error","s3d-math parametric evaluation failed",{expressions,error:String(error)});return;}
+          cached={signature,grid};this._mathGeometryCache.set(node,cached);
+        }
+        const grid=cached.grid,fill=node.getAttribute("fill")||"#8b5cf6",stroke=node.getAttribute("stroke")||"none";
+        const opacity=num(node,"opacity",1),owner=node.closest("pivotable"),chunkSize=8;
         for(let ci=0;ci<uSteps;ci+=chunkSize)for(let cj=0;cj<vSteps;cj+=chunkSize){
           const ie=Math.min(uSteps,ci+chunkSize),je=Math.min(vSteps,cj+chunkSize);
           if(chunkOutside(grid,ci,ie,cj,je,node,owner)){debugStats.chunkCulled++;continue;}
@@ -799,8 +824,6 @@ class S3DVG extends HTMLElement {
             pushFace([grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]],fill,stroke,opacity,owner,node);
         }
         return;
-      }
-      if(mode!=="curve"){        return;
       }
       if(mode!=="curve")return;
       const range=(node.getAttribute("t-range")||"0 6.283185307179586").trim().split(/[ ,]+/).map(Number);

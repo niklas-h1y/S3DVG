@@ -508,7 +508,12 @@ class S3DVG extends HTMLElement {
         :null;
       if(texture&&shapeType==="sphere"){
         const sx=num(source,"x"),sy=num(source,"y"),sz=num(source,"z"),radius=Math.max(1,num(source,"radius",50));
-        texture.uv=vertices.map(p=>({u:Math.atan2(p.z-sz,p.x-sx)/(Math.PI*2)+.5,v:Math.acos(clamp((p.y-sy)/radius,-1,1))/Math.PI}));
+        texture.uv=vertices.map(p=>({
+          u:Math.atan2(p.z-sz,p.x-sx)/(Math.PI*2)+.5,
+          // Keep pole UVs slightly inside the image bounds; exact 0/1
+          // coordinates can fall on an SVG pattern's outer edge.
+          v:clamp(Math.acos(clamp((p.y-sy)/radius,-1,1))/Math.PI,.0001,.9999)
+        }));
       } else if(texture&&shapeType==="mesh"){
         // Project each mesh face onto its dominant local plane. Bounds come
         // from the complete source mesh, so UVs remain fixed as the camera moves.
@@ -516,7 +521,10 @@ class S3DVG extends HTMLElement {
         const axis=Math.abs(localNormal.z)>=Math.abs(localNormal.x)&&Math.abs(localNormal.z)>=Math.abs(localNormal.y)
           ?["x","y"]
           :Math.abs(localNormal.x)>=Math.abs(localNormal.y)?["z","y"]:["x","z"];
-        const values=meshVertices.map(p=>[p[axis[0]],p[axis[1]]]);
+        // Fit the complete image to each face's own object-space bounds.
+        // Using the entire mesh bounds made small/slanted faces receive only
+        // a narrow strip of the image.
+        const values=vertices.map(p=>[p[axis[0]],p[axis[1]]]);
         const minA=Math.min(...values.map(p=>p[0])),maxA=Math.max(...values.map(p=>p[0]));
         const minB=Math.min(...values.map(p=>p[1])),maxB=Math.max(...values.map(p=>p[1]));
         const rangeA=Math.max(1e-8,maxA-minA),rangeB=Math.max(1e-8,maxB-minB);

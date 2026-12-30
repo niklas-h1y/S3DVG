@@ -24,7 +24,7 @@
     .working{color:var(--green);background:#123128}.planned{color:var(--amber);background:#392b16}
     .desc{margin:0;padding:0 18px 14px;color:var(--muted);font-size:.9rem;min-height:44px}
     .preview{margin:0 12px 12px;overflow:hidden;border:1px solid #263750;border-radius:11px;background:#0b1423}
-    .preview s3dvg{display:block;width:100%}
+    .preview s3d-vg{display:block;width:100%}
     .preview-note{padding:7px 12px;color:#91a8c8;font-size:.74rem;border-top:1px solid #263750}
     .runtime-status{margin:0 12px 12px;padding:8px 10px;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #66512e;border-radius:8px;background:#211b12;color:#f2d8a8;font:12px/1.5 ui-monospace,monospace}
     .code-label{padding:0 14px 7px;color:#91a8c8;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
@@ -62,11 +62,11 @@
         <div class="card-top"><h3>01 · Cube</h3><span class="tag working">Live</span></div>
         <p class="desc">A box defined by its center and three dimensions.</p>
         <div class="preview">
-          <s3dvg width="640" height="360" background="#0b1423">
+          <s3d-vg width="640" height="360" background="#0b1423">
             <light type="ambient" intensity=".3"></light>
             <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
             <draggable enabled="true"><cube x="0" y="0" z="0" width="150" height="150" depth="150" fill="#3b82f6"></cube></draggable>
-          </s3dvg>
+          </s3d-vg>
           <div class="preview-note">Live preview · drag the object</div>
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
@@ -85,11 +85,11 @@
         <div class="card-top"><h3>02 · Sphere</h3><span class="tag working">Live</span></div>
         <p class="desc">A faceted sphere generated from radius and segment counts.</p>
         <div class="preview">
-          <s3dvg width="640" height="360" background="#0b1423">
+          <s3d-vg width="640" height="360" background="#0b1423">
             <light type="ambient" intensity=".35"></light>
             <light type="directional" x="-1" y="-1" z="1" intensity=".85"></light>
             <draggable enabled="true"><sphere x="0" y="0" z="0" radius="105" segments="24" fill="#a78bfa"></sphere></draggable>
-          </s3dvg>
+          </s3d-vg>
           <div class="preview-note">Live preview · drag the object</div>
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
@@ -108,11 +108,11 @@
         <div class="card-top"><h3>03 · Cylinder</h3><span class="tag working">Live</span></div>
         <p class="desc">A cylinder with adjustable radius, height, and radial segments.</p>
         <div class="preview">
-          <s3dvg width="640" height="360" background="#0b1423">
+          <s3d-vg width="640" height="360" background="#0b1423">
             <light type="ambient" intensity=".3"></light>
             <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
             <draggable enabled="true"><cylinder x="0" y="0" z="0" radius="65" height="180" segments="32" fill="#2dd4bf"></cylinder></draggable>
-          </s3dvg>
+          </s3d-vg>
           <div class="preview-note">Live preview · drag the object</div>
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
@@ -131,10 +131,10 @@
         <div class="card-top"><h3>04 · Custom polygon</h3><span class="tag working">Live</span></div>
         <p class="desc">A 3D face using space-separated x,y,z coordinate triples.</p>
         <div class="preview">
-          <s3dvg width="640" height="360" background="#0b1423">
+          <s3d-vg width="640" height="360" background="#0b1423">
             <light type="ambient" intensity=".4"></light>
             <draggable enabled="true"><polygon fill="#fb923c" stroke="#ffedd5" points="-100,-70,0 100,-70,0 0,100,0"></polygon></draggable>
-          </s3dvg>
+          </s3d-vg>
           <div class="preview-note">Live preview · drag the object</div>
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
@@ -202,7 +202,7 @@
 <script defer src="./src/s3dvg.js"></script>
 <script>
   (() => {
-    const previews = [...document.querySelectorAll(".preview s3dvg")];
+    const previews = [...document.querySelectorAll(".preview s3d-vg")];
     const stamp = () => new Date().toLocaleTimeString();
     const log = (host, message) => {
       const output = host.parentElement.querySelector(".runtime-status");
@@ -216,7 +216,7 @@
 
     document.addEventListener("s3dvg-render", event => {
       const host = event.target;
-      if (!(host instanceof HTMLElement) || host.tagName.toLowerCase() !== "s3dvg") return;
+      if (!(host instanceof HTMLElement) || host.tagName.toLowerCase() !== "s3d-vg") return;
       const svg = host.shadowRoot?.querySelector("svg");
       const faces = svg?.querySelectorAll("polygon").length ?? 0;
       log(host, svg
@@ -240,8 +240,8 @@
 
     logAll("Diagnostics started · waiting for custom element registration");
     window.setTimeout(() => {
-      if (!customElements.get("s3dvg")) {
-        logAll("CHECK FAILED · custom element s3dvg is not registered");
+      if (!customElements.get("s3d-vg")) {
+        logAll("CHECK FAILED · custom element s3d-vg is not registered");
         return;
       }
       previews.forEach(host => {

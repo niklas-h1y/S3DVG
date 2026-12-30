@@ -670,13 +670,16 @@ class S3DVG extends HTMLElement {
       const width=Math.max(1,num(node,"width",400)),depth=Math.max(1,num(node,"depth",400));
       const divisions=Math.round(clamp(num(node,"divisions",10),1,40));
       const fill=node.getAttribute("fill")||"#334155",stroke=node.getAttribute("stroke")||"#64748b",opacity=num(node,"opacity",1);
-      for(let ix=0;ix<divisions;ix++)for(let iz=0;iz<divisions;iz++){
-        const x0=x-width/2+width*ix/divisions,x1=x-width/2+width*(ix+1)/divisions;
-        const z0=z-depth/2+depth*iz/divisions,z1=z-depth/2+depth*(iz+1)/divisions;
-        // Winding faces toward the default camera after the scene's initial X tilt.
-        const quad=[{x:x0,y,z:z0},{x:x1,y,z:z0},{x:x1,y,z:z1},{x:x0,y,z:z1}];
-        pushFace(quad,fill,stroke,opacity,node.closest("pivotable"),node);
-      }
+      const geometry=cachedPrimitive(`ground:${width}:${depth}:${divisions}`,()=>{
+        const faces=[];
+        for(let ix=0;ix<divisions;ix++)for(let iz=0;iz<divisions;iz++){
+          const x0=-width/2+width*ix/divisions,x1=-width/2+width*(ix+1)/divisions;
+          const z0=-depth/2+depth*iz/divisions,z1=-depth/2+depth*(iz+1)/divisions;
+          faces.push([{x:x0,y:0,z:z0},{x:x1,y:0,z:z0},{x:x1,y:0,z:z1},{x:x0,y:0,z:z1}]);
+        }
+        return faces;
+      });
+      for(const face of geometry)pushFace(face.map(p=>({x:p.x+x,y:p.y+y,z:p.z+z})),fill,stroke,opacity,node.closest("pivotable"),node);
     });
     this.querySelectorAll("extrude").forEach(node=>{
       const shape=node.querySelector("shape");

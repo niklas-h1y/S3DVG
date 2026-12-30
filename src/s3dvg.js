@@ -502,6 +502,10 @@ class S3DVG extends HTMLElement {
       const texture=imageNode&&imageSrc&&imageNodeIndex>=0&&(imageSide==="all"||imageSide===textureSide)
         ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),shapeType,groupKey:`${imageNodeIndex}:${textureShapeId}:${textureSide}`,side:textureSide}
         :null;
+      if(texture&&shapeType==="sphere"){
+        const sx=num(source,"x"),sy=num(source,"y"),sz=num(source,"z"),radius=Math.max(1,num(source,"radius",50));
+        texture.uv=vertices.map(p=>({u:Math.atan2(p.z-sz,p.x-sx)/(Math.PI*2)+.5,v:Math.acos(clamp((p.y-sy)/radius,-1,1))/Math.PI}));
+      }
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.
         const chain=[];
@@ -837,6 +841,7 @@ class S3DVG extends HTMLElement {
     this._lastSceneCounts={objects:faces.length,faces:this._lastRenderFaceCount,lines:faces.filter(item=>item.isLine).length,text:faces.filter(item=>item.isText).length};
     const defs=el("defs");
     const textureGroups=new Map();
+    let textureIndex=0;
     this._dragOwners=[];
     for(const item of faces){
       if(item.isLine){
@@ -866,6 +871,36 @@ class S3DVG extends HTMLElement {
       }
       const polygon=el("polygon",attrs);
       output.append(polygon);
+      if(item.texture?.src&&item.texture.shapeType==="sphere"&&item.texture.uv?.length===4){
+        let preload=this._imagePreloads.get(item.texture.src);
+        if(!preload){
+          preload=new Image();preload.decoding="async";this._imagePreloads.set(item.texture.src,preload);
+          preload.onload=()=>{this._diag("info","Image texture loaded",{src:item.texture.src,width:preload.naturalWidth,height:preload.naturalHeight});this._scheduleRender();};
+          preload.onerror=()=>{this._diag("error","Image texture failed to load",{src:item.texture.src});this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:item.texture.src},bubbles:true}));};
+          preload.src=item.texture.src;
+        }
+        if(preload.complete&&preload.naturalWidth){
+          if(!preload._s3dvgLoadEventSent){preload._s3dvgLoadEventSent=true;this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src:item.texture.src},bubbles:true}));}
+          const iw=preload.naturalWidth,ih=preload.naturalHeight;
+          for(const indices of [[0,1,2],[0,2,3]]){
+            const uv=indices.map(index=>({...item.texture.uv[index]}));
+            for(let i=1;i<3;i++){while(uv[i].u-uv[0].u>.5)uv[i].u-=1;while(uv[i].u-uv[0].u<-.5)uv[i].u+=1;}
+            const src=uv.map(p=>({x:p.u*iw,y:p.v*ih})),dst=indices.map(index=>pts[index]);
+            const dx1=src[1].x-src[0].x,dy1=src[1].y-src[0].y,dx2=src[2].x-src[0].x,dy2=src[2].y-src[0].y;
+            const det=dx1*dy2-dx2*dy1;if(Math.abs(det)<1e-8)continue;
+            const sx1=dst[1].x-dst[0].x,sy1=dst[1].y-dst[0].y,sx2=dst[2].x-dst[0].x,sy2=dst[2].y-dst[0].y;
+            const a=(sx1*dy2-sx2*dy1)/det,c=(dx1*sx2-dx2*sx1)/det,b=(sy1*dy2-sy2*dy1)/det,d=(dx1*sy2-dx2*sy1)/det;
+            const e=dst[0].x-a*src[0].x-c*src[0].y,f=dst[0].y-b*src[0].x-d*src[0].y;
+            const patternId=`s3dvg-sphere-texture-${textureIndex++}`;
+            const pattern=el("pattern",{id:patternId,patternUnits:"userSpaceOnUse",patternContentUnits:"userSpaceOnUse",x:0,y:0,width:iw,height:ih,patternTransform:`matrix(${a} ${b} ${c} ${d} ${e} ${f})`});
+            const image=el("image",{x:0,y:0,width:iw,height:ih,opacity:item.texture.opacity,preserveAspectRatio:"none"});
+            image.setAttribute("href",item.texture.src);image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",item.texture.src);
+            pattern.append(image);defs.append(pattern);
+            output.append(el("polygon",{points:indices.map(index=>`${pts[index].x.toFixed(2)},${pts[index].y.toFixed(2)}`).join(" "),fill:`url(#${patternId})`,stroke:"none",opacity:item.opacity}));
+          }
+        }
+        continue;
+      }
       if(!item.texture?.src)continue;
       const key=item.texture.groupKey||item.texture.src;
       let group=textureGroups.get(key);
@@ -879,7 +914,6 @@ class S3DVG extends HTMLElement {
 
     // One SVG pattern per shape-side, not one clip path and image-use per
     // triangle. Every face in the group shares the same screen-space texture.
-    let textureIndex=0;
     this._lastTextureCount=textureGroups.size;
     for(const group of textureGroups.values()){
       let preload=this._imagePreloads.get(group.src);

@@ -91,6 +91,7 @@ class S3DVG extends HTMLElement {
       this._bindDragging();
       this.render();
       this._startAnimations();
+      this._startAnimations();
     });
   }
   _build() {
@@ -273,12 +274,12 @@ class S3DVG extends HTMLElement {
         // Apply nested group/pivotable transforms from the outermost parent inward.
         const chain=[];
         for(let parent=source||owner;parent && parent!==this;parent=parent.parentElement) {
-          if(parent.matches("pivotable, group"))chain.unshift(parent);
+          if(parent.matches("pivotable, group") || (parent===source && parent.querySelector(":scope > animate")))chain.unshift(parent);
         }
         vertices=vertices.map(vertex=>{
           let p={...vertex};
           for(const node of chain) {
-            const isPivot=node.tagName.toLowerCase()==="pivotable";
+            const isPivot=node.tagName.toLowerCase()==="pivotable" || (node===source && !!node.querySelector(":scope > animate"));
             let rx,ry,rz,tx,ty,tz;
             if(isPivot) {
               rx=rad(num(node,"rotate-x")); ry=rad(num(node,"rotate-y")); rz=rad(num(node,"rotate-z"));

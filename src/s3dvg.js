@@ -134,12 +134,12 @@ class S3DVG extends HTMLElement {
       dir:normalize({x:num(l,"x",-1),y:num(l,"y",-1),z:num(l,"z",1)}),
       intensity:num(l,"intensity",.8)
     }));
-    const pushFace=(vertices,fill,stroke,opacity=1,owner=null)=>{
+    const pushFace=(vertices,fill,stroke,opacity=1,owner=null,source=null)=>{
       if(vertices.length<3)return;
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.
         const chain=[];
-        for(let parent=owner;parent && parent!==this;parent=parent.parentElement) {
+        for(let parent=source||owner;parent && parent!==this;parent=parent.parentElement) {
           if(parent.matches("pivotable, group"))chain.unshift(parent);
         }
         vertices=vertices.map(vertex=>{
@@ -174,7 +174,7 @@ class S3DVG extends HTMLElement {
     this.querySelectorAll("polygon").forEach(node=>{
       const raw=(node.getAttribute("points")||"").trim().split(/\s+/).map(s=>s.split(",").map(Number));
       const pts=raw.filter(p=>p.length>=3&&p.every(Number.isFinite)).map(([x,y,z])=>({x,y,z}));
-      pushFace(pts,node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("pivotable"));
+      pushFace(pts,node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("pivotable"),node);
     });
     this.querySelectorAll("cube").forEach(node=>{
       const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
@@ -193,7 +193,7 @@ class S3DVG extends HTMLElement {
       for(let j=0;j<rings;j++) for(let i=0;i<segments;i++){
         const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments;
         const v0=j*Math.PI/rings,v1=(j+1)*Math.PI/rings;
-        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity,node.closest("pivotable"));
+        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity,node.closest("pivotable"),node);
       }
     });
     this.querySelectorAll("cylinder").forEach(node=>{

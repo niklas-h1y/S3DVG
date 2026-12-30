@@ -35,7 +35,8 @@ kbd{background:#1e293b;border:1px solid #475569;border-radius:4px;padding:1px 5p
   <light type="ambient" intensity="0.72"></light>
   <light type="directional" x="-1" y="-1" z="1" intensity="0.55"></light>
   <outlines enabled="false"></outlines>
-  <!-- No pivotable wrapper: the game updates the camera manually. -->\n  <group id="world"></group>
+  <!-- No pivotable wrapper: the game updates the camera manually. -->
+  <group id="world"></group>
 </s3d-vg>
 <div class="help">
 <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
@@ -181,7 +182,9 @@ function updateStats(){stats.textContent=blocks.size+" blocks · "+(window._bloc
 function tick(now){
  const dt=Math.min(.04,(now-lastTime)/1000||0);lastTime=now;
  let moving=false;const speed=(keys.has("shift")?150:85)*dt;
- const forward=(keys.has("w")?1:0)-(keys.has("s")?1:0),side=(keys.has("d")?1:0)-(keys.has("a")?1:0);\n const lookX=(keys.has("l")||keys.has("arrowright")?1:0)-(keys.has("j")||keys.has("arrowleft")?1:0),lookY=(keys.has("k")||keys.has("arrowdown")?1:0)-(keys.has("i")||keys.has("arrowup")?1:0);\n if(lookX||lookY){player.yaw+=lookX*dt*1.8;player.pitch=Math.max(-1.15,Math.min(1.15,player.pitch+lookY*dt*1.4));moving=true;}
+ const forward=(keys.has("w")?1:0)-(keys.has("s")?1:0),side=(keys.has("d")?1:0)-(keys.has("a")?1:0);
+ const lookX=(keys.has("l")||keys.has("arrowright")?1:0)-(keys.has("j")||keys.has("arrowleft")?1:0),lookY=(keys.has("k")||keys.has("arrowdown")?1:0)-(keys.has("i")||keys.has("arrowup")?1:0);
+ if(lookX||lookY){player.yaw+=lookX*dt*1.8;player.pitch=Math.max(-1.15,Math.min(1.15,player.pitch+lookY*dt*1.4));moving=true;}
  if(forward||side){
    const length=Math.hypot(forward,side)||1,f=forward/length*speed,s=side/length*speed;
    player.x+=Math.sin(player.yaw)*f+Math.cos(player.yaw)*s;

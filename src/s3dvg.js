@@ -437,8 +437,9 @@ class S3DVG extends HTMLElement {
       const imageSide=(imageNode?.getAttribute("side")||"all").toLowerCase();
       const sideForNormal=()=>[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0];
       const imageSrc=imageNode?.getAttribute("src")?.trim()||"";
-      const texture=imageNode&&imageSrc&&(imageSide==="all"||imageSide===sideForNormal())
-        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1)}
+      const textureSide=sideForNormal();
+      const texture=imageNode&&imageSrc&&(imageSide==="all"||imageSide===textureSide)
+        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),groupKey:`${sourceId}:${textureSide}`}
         :null;
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.
@@ -747,6 +748,8 @@ class S3DVG extends HTMLElement {
     this.svg.replaceChildren();
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
     const textureDefs=el("defs");
+    const textureGroups=new Map();
+    const textureOutlines=[];
     let textureIndex=0;
     this._dragOwners=[];
     for(const item of faces){
@@ -783,34 +786,45 @@ class S3DVG extends HTMLElement {
         attrs["data-drag-index"]=index;
         attrs.style="cursor:grab";
       }
+      this.svg.append(el("polygon",attrs));
       if(item.texture?.src){
-        const textureId=`s3dvg-clip-${textureIndex++}`;
-        const clip=el("clipPath",{id:textureId,clipPathUnits:"userSpaceOnUse"});
-        clip.append(el("polygon",{points:pointString}));
-        textureDefs.append(clip);
-        // Keep the material color visible while an external image is loading or blocked.
-        this.svg.append(el("polygon",attrs));
-        const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
-        const x=Math.min(...xs),y=Math.min(...ys);
-        const width=Math.max(1,Math.max(...xs)-x),height=Math.max(1,Math.max(...ys)-y);
-        const preserve=item.texture.fit==="stretch"?"none":item.texture.fit==="contain"?"xMidYMid meet":"xMidYMid slice";
-        const image=el("image",{
-          x,y,width,height,opacity:item.texture.opacity,
-          "clip-path":`url(#${textureId})`,
-          preserveAspectRatio:preserve,
-          visibility:"visible",display:"inline","pointer-events":"none"
-        });
-        image.setAttribute("href",item.texture.src);
-        image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",item.texture.src);
-        image.addEventListener("error",()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:item.texture.src},bubbles:true})),{once:true});
-        image.addEventListener("load",()=>this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src:item.texture.src},bubbles:true})),{once:true});
-        this.svg.append(image);
-        const outline=el("polygon",{...attrs,fill:"none"});
-        this.svg.append(outline);
-      } else {
-        this.svg.append(el("polygon",attrs));
+        const key=item.texture.groupKey||item.texture.src;
+        let group=textureGroups.get(key);
+        if(!group){
+          group={src:item.texture.src,fit:item.texture.fit,opacity:item.texture.opacity,polygons:[],xs:[],ys:[],depth:item.depth};
+          textureGroups.set(key,group);
+        }
+        group.polygons.push(pointString);
+        group.xs.push(...pts.map(p=>p.x));group.ys.push(...pts.map(p=>p.y));
+        group.depth=Math.max(group.depth,item.depth);
+        textureOutlines.push(attrs);
       }
     }
+    // One SVG image per shape side, clipped to all visible triangles on that side.
+    // A tessellated sphere therefore uses at most six image elements, not hundreds.
+    const orderedTextureGroups=[...textureGroups.values()].sort((a,b)=>a.depth-b.depth);
+    for(const group of orderedTextureGroups){
+      const textureId=`s3dvg-clip-${textureIndex++}`;
+      const clip=el("clipPath",{id:textureId,clipPathUnits:"userSpaceOnUse"});
+      for(const points of group.polygons)clip.append(el("polygon",{points}));
+      textureDefs.append(clip);
+      const x=Math.min(...group.xs),y=Math.min(...group.ys);
+      const width=Math.max(1,Math.max(...group.xs)-x),height=Math.max(1,Math.max(...group.ys)-y);
+      const preserve=group.fit==="stretch"?"none":group.fit==="contain"?"xMidYMid meet":"xMidYMid slice";
+      const image=el("image",{
+        x,y,width,height,opacity:group.opacity,
+        "clip-path":`url(#${textureId})`,
+        preserveAspectRatio:preserve,
+        visibility:"visible",display:"inline","pointer-events":"none"
+      });
+      image.setAttribute("href",group.src);
+      image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",group.src);
+      image.addEventListener("error",()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:group.src},bubbles:true})),{once:true});
+      image.addEventListener("load",()=>this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src:group.src},bubbles:true})),{once:true});
+      this.svg.append(image);
+    }
+    // Restore crisp polygon borders above the grouped image overlays.
+    for(const attrs of textureOutlines)this.svg.append(el("polygon",{...attrs,fill:"none"}));
     if(textureDefs.childNodes.length)this.svg.prepend(textureDefs);
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }

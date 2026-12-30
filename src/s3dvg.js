@@ -725,19 +725,22 @@ class S3DVG extends HTMLElement {
     });
     return objects;
   }
-  _project(p,w,h) {
-    const c=this.camera,forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.z});
-    const upReference=Math.abs(forward.y)>.999?{x:0,y:0,z:1}:{x:0,y:-1,z:0};
-    const right=normalize(cross(upReference,forward));
-    const down=normalize(cross(right,forward));
-    const delta={x:p.x-c.x,y:p.y-c.y,z:p.z-c.z};
-    const x=delta.x*right.x+delta.y*right.y+delta.z*right.z;
-    const y=delta.x*down.x+delta.y*down.y+delta.z*down.z;
-    const depth=delta.x*forward.x+delta.y*forward.y+delta.z*forward.z;
+  _project(p,w,h,frame=null) {
+    const c=this.camera;
+    if(!frame){
+      const forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.z});
+      const upReference=Math.abs(forward.y)>.999?{x:0,y:0,z:1}:{x:0,y:-1,z:0};
+      const right=normalize(cross(upReference,forward));
+      const down=normalize(cross(right,forward));
+      frame={c,forward,right,down,focal:(h/2)/Math.tan(rad(c.fov)/2)};
+    }
+    const delta={x:p.x-frame.c.x,y:p.y-frame.c.y,z:p.z-frame.c.z};
+    const x=delta.x*frame.right.x+delta.y*frame.right.y+delta.z*frame.right.z;
+    const y=delta.x*frame.down.x+delta.y*frame.down.y+delta.z*frame.down.z;
+    const depth=delta.x*frame.forward.x+delta.y*frame.forward.y+delta.z*frame.forward.z;
     if(depth<=1)return null;
-    if(c.projection==="orthographic")return {x:w/2+x,y:h/2+y};
-    const focal=(h/2)/Math.tan(rad(c.fov)/2);
-    return {x:w/2+x*focal/depth,y:h/2+y*focal/depth};
+    if(frame.c.projection==="orthographic")return {x:w/2+x,y:h/2+y};
+    return {x:w/2+x*frame.focal/depth,y:h/2+y*frame.focal/depth};
   }
   toSVG() {
     if(!this.svg)return "";
@@ -751,6 +754,12 @@ class S3DVG extends HTMLElement {
     if(!this.svg)return;
     const vb=this.svg.viewBox.baseVal,w=vb.width,h=vb.height;
     this.svg.replaceChildren();
+    const c=this.camera,forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.z});
+    const upReference=Math.abs(forward.y)>.999?{x:0,y:0,z:1}:{x:0,y:-1,z:0};
+    const right=normalize(cross(upReference,forward));
+    const down=normalize(cross(right,forward));
+    const projection={c,forward,right,down,focal:(h/2)/Math.tan(rad(c.fov)/2)};
+    const output=document.createDocumentFragment();
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
     const textureDefs=el("defs");
     const textureGroups=new Map();
@@ -758,24 +767,24 @@ class S3DVG extends HTMLElement {
     this._dragOwners=[];
     for(const item of faces){
       if(item.isLine){
-        const pts=item.vertices.map(p=>this._project(p,w,h));
+        const pts=item.vertices.map(p=>this._project(p,w,h,projection));
         if(pts.some(p=>!p))continue;
         const line=el("polyline",{points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"});
-        this.svg.append(line);
+        output.append(line);
         continue;
       }
       if(item.isText){
-        const screen=this._project(item.point,w,h);
+        const screen=this._project(item.point,w,h,projection);
         if(!screen)continue;
         const label=el("text",{
           x:screen.x,y:screen.y,fill:item.fill,"font-size":item.size,
           "text-anchor":item.anchor,"dominant-baseline":"middle","pointer-events":"none"
         });
         label.textContent=item.text;
-        this.svg.append(label);
+        output.append(label);
         continue;
       }
-      const pts=item.vertices.map(p=>this._project(p,w,h));
+      const pts=item.vertices.map(p=>this._project(p,w,h,projection));
       if(pts.some(p=>!p))continue;
       const pointString=pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
       const attrs={
@@ -791,7 +800,7 @@ class S3DVG extends HTMLElement {
         attrs.style="cursor:grab";
       }
       const polygon=el("polygon",attrs);
-      this.svg.append(polygon);
+      output.append(polygon);
       if(item.texture?.src){
         const key=item.texture.groupKey||item.texture.src;
         let group=textureGroups.get(key);
@@ -820,7 +829,8 @@ class S3DVG extends HTMLElement {
       textureDefs.append(pattern);
       for(const face of group.faces)face.setAttribute("fill",`url(#${textureId})`);
     }
-    if(textureDefs.childNodes.length)this.svg.prepend(textureDefs);
+    if(textureDefs.childNodes.length)this.svg.append(textureDefs);
+    this.svg.append(output);
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }
 }

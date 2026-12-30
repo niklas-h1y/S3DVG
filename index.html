@@ -26,6 +26,7 @@
     .preview{margin:0 12px 12px;overflow:hidden;border:1px solid #263750;border-radius:11px;background:#0b1423}
     .preview s3dvg{display:block;width:100%}
     .preview-note{padding:7px 12px;color:#91a8c8;font-size:.74rem;border-top:1px solid #263750}
+    .runtime-status{margin:0 12px 12px;padding:8px 10px;border:1px solid #66512e;border-radius:8px;background:#211b12;color:#f2d8a8;font:12px/1.5 ui-monospace,monospace}
     .code-label{padding:0 14px 7px;color:#91a8c8;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
     .code-wrap{margin:0 12px 12px;background:#080d17;border:1px solid #202c40;border-radius:10px}
     pre{margin:0;padding:15px;overflow:auto;max-height:230px;color:#c9dcf7;font:12.5px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}
@@ -67,6 +68,7 @@
             <draggable enabled="true"><cube x="0" y="0" z="0" width="150" height="150" depth="150" fill="#3b82f6"></cube></draggable>
           </s3dvg>
           <div class="preview-note">Live preview · drag the object</div>
+          <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
         <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
@@ -89,6 +91,7 @@
             <draggable enabled="true"><sphere x="0" y="0" z="0" radius="105" segments="24" fill="#a78bfa"></sphere></draggable>
           </s3dvg>
           <div class="preview-note">Live preview · drag the object</div>
+          <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
         <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
@@ -111,6 +114,7 @@
             <draggable enabled="true"><cylinder x="0" y="0" z="0" radius="65" height="180" segments="32" fill="#2dd4bf"></cylinder></draggable>
           </s3dvg>
           <div class="preview-note">Live preview · drag the object</div>
+          <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
         <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
@@ -132,6 +136,7 @@
             <draggable enabled="true"><polygon fill="#fb923c" stroke="#ffedd5" points="-100,-70,0 100,-70,0 0,100,0"></polygon></draggable>
           </s3dvg>
           <div class="preview-note">Live preview · drag the object</div>
+          <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
         <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
@@ -195,6 +200,41 @@
   </footer>
 </main>
 <script type="module" src="./src/s3dvg.js"></script>
+<script>
+  (() => {
+    const previews = [...document.querySelectorAll(".preview s3dvg")];
+    const status = (host, message) => {
+      const output = host.parentElement.querySelector(".runtime-status");
+      if (output) output.textContent = message;
+    };
+    document.addEventListener("s3dvg-render", event => {
+      const host = event.target;
+      if (!(host instanceof HTMLElement) || host.tagName.toLowerCase() !== "s3dvg") return;
+      const svg = host.shadowRoot?.querySelector("svg");
+      const faces = svg?.querySelectorAll("polygon").length ?? 0;
+      status(host, svg ? (faces ? `Renderer OK · ${faces} SVG faces generated` : "Renderer ran, but generated 0 faces · scene geometry or culling issue") : "Renderer event fired, but SVG element is missing");
+    });
+    window.addEventListener("error", event => {
+      const message = event.message || "Script failed to load";
+      previews.forEach(host => status(host, `JavaScript error · ${message}`));
+    });
+    window.addEventListener("unhandledrejection", event => {
+      previews.forEach(host => status(host, `Unhandled promise rejection · ${String(event.reason)}`));
+    });
+    window.setTimeout(() => {
+      const registered = customElements.get("s3dvg");
+      previews.forEach(host => {
+        if (!registered) {
+          status(host, "Renderer not registered · src/s3dvg.js did not execute (check module loading/path)");
+          return;
+        }
+        const svg = host.shadowRoot?.querySelector("svg");
+        if (!svg) status(host, "Custom element registered, but initialization produced no SVG");
+        else if (!svg.querySelector("polygon")) status(host, "SVG initialized, but no faces were generated");
+      });
+    }, 1800);
+  })();
+</script>
 <script>
   document.querySelectorAll(".copy").forEach(button => {
     button.addEventListener("click", async () => {

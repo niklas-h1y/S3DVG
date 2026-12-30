@@ -19,6 +19,15 @@ function rotate(p, rx, ry, rz) {
   [x, y] = [x*c-y*s, x*s+y*c];
   return {x, y, z};
 }
+function makeRotator(rx,ry,rz) {
+  const cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);
+  return p=>{
+    if(!isVector3(p))return {x:0,y:0,z:0};
+    const y=p.y*cx-p.z*sx,z=p.y*sx+p.z*cx;
+    const x=p.x*cy+z*sy,rzv=-p.x*sy+z*cy;
+    return {x:x*cz-y*sz,y:x*sz+y*cz,z:rzv};
+  };
+}
 function sub(a,b) { if(!isVector3(a)||!isVector3(b))return {x:0,y:0,z:0}; return {x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}; }
 function cross(a,b) { if(!isVector3(a)||!isVector3(b))return {x:0,y:0,z:0}; return {x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x}; }
 function normalize(v) { if(!isVector3(v))return {x:0,y:0,z:1}; const n=Math.hypot(v.x,v.y,v.z)||1; return {x:v.x/n,y:v.y/n,z:v.z/n}; }
@@ -466,6 +475,7 @@ class S3DVG extends HTMLElement {
   }
   _scene() {
     const objects=[];
+    const sceneRotate=makeRotator(this.rotation.x,this.rotation.y,this.rotation.z);
     const debugStats={tested:0,culled:0,visible:0,textured:0};
     // Textures activate automatically when declared. Set image-textures="false"
     // to disable them for maximum performance in image-free or heavy scenes.
@@ -586,28 +596,29 @@ class S3DVG extends HTMLElement {
         if(source)faceContextBySource.set(source,faceContext);
       }
       if(owner) {
-        // Apply the source's pre-resolved transform chain outermost-first.
-        vertices=vertices.map(vertex=>{
-          let p={...vertex};
-          for(const node of faceContext.chain) {
-            const isPivot=node.tagName.toLowerCase()==="pivotable" || (node===source && !!node.querySelector(":scope > animate"));
-            let rx,ry,rz,tx,ty,tz;
-            if(isPivot) {
-              rx=rad(num(node,"rotate-x")); ry=rad(num(node,"rotate-y")); rz=rad(num(node,"rotate-z"));
-              tx=num(node,"x"); ty=num(node,"y"); tz=num(node,"z");
-            } else {
-              const translate=(node.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
-              const rotation=(node.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
-              [tx,ty,tz]=translate.length===3&&translate.every(Number.isFinite)?translate:[0,0,0];
-              [rx,ry,rz]=(rotation.length===3&&rotation.every(Number.isFinite)?rotation:[0,0,0]).map(rad);
-            }
-            p=rotate(p,rx,ry,rz);
-            p={x:p.x+tx,y:p.y+ty,z:p.z+tz};
+        // Resolve trigonometry and translations once per ancestor, not per vertex.
+        const transforms=faceContext.chain.map(node=>{
+          const isPivot=node.tagName.toLowerCase()==="pivotable" || (node===source && !!node.querySelector(":scope > animate"));
+          let rx,ry,rz,tx,ty,tz;
+          if(isPivot) {
+            rx=rad(num(node,"rotate-x")); ry=rad(num(node,"rotate-y")); rz=rad(num(node,"rotate-z"));
+            tx=num(node,"x"); ty=num(node,"y"); tz=num(node,"z");
+          } else {
+            const translate=(node.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+            const rotation=(node.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+            [tx,ty,tz]=translate.length===3&&translate.every(Number.isFinite)?translate:[0,0,0];
+            [rx,ry,rz]=(rotation.length===3&&rotation.every(Number.isFinite)?rotation:[0,0,0]).map(rad);
           }
+          const turn=makeRotator(rx,ry,rz);
+          return p=>{const q=turn(p);return {x:q.x+tx,y:q.y+ty,z:q.z+tz};};
+        });
+        vertices=vertices.map(vertex=>{
+          let p=vertex;
+          for(const transform of transforms)p=transform(p);
           return p;
         });
       }
-      const world=vertices.map(p=>rotate(p,this.rotation.x,this.rotation.y,this.rotation.z));
+      const world=vertices.map(sceneRotate);
       const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));
       const center=world.reduce((a,p)=>({x:a.x+p.x/vertices.length,y:a.y+p.y/vertices.length,z:a.z+p.z/vertices.length}),{x:0,y:0,z:0});
       const toCamera=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});

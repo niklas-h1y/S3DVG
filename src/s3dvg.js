@@ -458,6 +458,7 @@ class S3DVG extends HTMLElement {
   }
   _scene() {
     const objects=[];
+    const debugStats={tested:0,culled:0,visible:0,textured:0};
     // Textures activate automatically when declared. Set image-textures="false"
     // to disable them for maximum performance in image-free or heavy scenes.
     // Associations are indexed once per frame, never searched per triangle.
@@ -480,6 +481,7 @@ class S3DVG extends HTMLElement {
     }));
     const pushFace=(vertices,fill,stroke,opacity=1,owner=null,source=null)=>{
       if(vertices.length<3)return;
+      debugStats.tested++;
       const localNormal=normalize(cross(sub(vertices[1],vertices[0]),sub(vertices[2],vertices[0])));
       const sourceId=source?.getAttribute?.("id")||"";
       const imageMatch=imageTexturesEnabled&&source
@@ -552,7 +554,7 @@ class S3DVG extends HTMLElement {
       const culling=source?.closest("culling")||this.querySelector(":scope > culling");
       const cullingEnabled=culling ? culling.getAttribute("enabled")!=="false" : true;
       const wireframe=source?.closest("wireframe")||this.querySelector(":scope > wireframe");
-      if(cullingEnabled&&facing<=0&&!wireframe)return;
+      if(cullingEnabled&&facing<=0&&!wireframe){debugStats.culled++;return;}
       const material=source?.closest("material")||this.querySelector(":scope > material");
       const shading=material?.getAttribute("shading")||"flat";
       const backFill=material?.getAttribute("back-fill");
@@ -574,6 +576,8 @@ class S3DVG extends HTMLElement {
       }
       const intensity=shading==="unlit"?1:clamp(lit,.12,1.35);
       const isWireframe=!!wireframe;
+      debugStats.visible++;
+      if(texture)debugStats.textured++;
       objects.push({
         vertices:world,
         fill:isWireframe?"none":colorWithLight(fill,intensity),
@@ -797,6 +801,7 @@ class S3DVG extends HTMLElement {
         anchor:node.getAttribute("anchor")||"middle",depth:p.z
       });
     });
+    this._debugStats=debugStats;
     return objects;
   }
   _project(p,w,h,frame=null) {
@@ -816,6 +821,29 @@ class S3DVG extends HTMLElement {
     if(frame.c.projection==="orthographic")return {x:w/2+x,y:h/2+y};
     return {x:w/2+x*frame.focal/depth,y:h/2+y*frame.focal/depth};
   }
+  _renderDebugOverlay() {
+    const debug=this.querySelector(":scope > debug");
+    if(!debug || debug.getAttribute("enabled")==="false")return;
+    const c=this.camera,dx=c.x-c.tx,dy=c.y-c.ty,dz=c.z-c.tz;
+    const axis=(positive,negative,value)=>Math.abs(value)<1e-6?"—":value>0?positive:negative;
+    const orientation={fb:axis("FRONT","BACK",dz),lr:axis("RIGHT","LEFT",dx),ud:axis("DOWN","UP",dy)};
+    const show=(debug.getAttribute("show")||"orientation camera stats culling textures").toLowerCase().split(/[ ,]+/);
+    const lines=[];
+    if(show.includes("orientation"))lines.push("FB: "+orientation.fb+"   LR: "+orientation.lr+"   UD: "+orientation.ud);
+    if(show.includes("camera"))lines.push("Camera: "+[c.x,c.y,c.z].map(v=>v.toFixed(1)).join(", ")+"  Target: "+[c.tx,c.ty,c.tz].map(v=>v.toFixed(1)).join(", "));
+    if(show.includes("stats"))lines.push("Objects: "+(this._lastSceneCounts?.objects||0)+"  Faces: "+(this._lastSceneCounts?.faces||0)+"  Render: "+(this._lastRenderDuration||0).toFixed(2)+" ms");
+    if(show.includes("culling"))lines.push("Culled: "+(this._debugStats?.culled||0)+"  Visible: "+(this._debugStats?.visible||0));
+    if(show.includes("textures"))lines.push("Textured faces: "+(this._debugStats?.textured||0)+"  Images: "+this._imagePreloads.size);
+    if(show.includes("rotation"))lines.push("Scene rotation: "+[this.rotation.x,this.rotation.y,this.rotation.z].map(v=>(v*180/Math.PI).toFixed(1)+"°").join(", "));
+    if(!lines.length)return;
+    const width=Math.max(210,...lines.map(line=>line.length*6.4+20)),height=lines.length*19+16;
+    const pos=(debug.getAttribute("position")||"top-left").toLowerCase(),pad=10,vb=this.svg.viewBox.baseVal;
+    const x=pos.includes("right")?vb.width-width-pad:pad,y=pos.includes("bottom")?vb.height-height-pad:pad;
+    const panel=el("g",{"data-s3dvg-debug":"true","pointer-events":"none"});
+    panel.append(el("rect",{x,y,width,height,rx:6,fill:debug.getAttribute("background")||"#0f172a",opacity:num(debug,"opacity",.88),stroke:"#94a3b8","stroke-width":.7}));
+    lines.forEach((line,index)=>{const label=el("text",{x:x+9,y:y+19+index*19,fill:debug.getAttribute("color")||"#e2e8f0","font-size":debug.getAttribute("font-size")||"11","font-family":"ui-monospace, SFMono-Regular, Menlo, monospace"});label.textContent=line;panel.append(label);});
+    this.svg.append(panel);
+  }
   toSVG() {
     if(!this.svg)return "";
     const clone=this.svg.cloneNode(true);
@@ -829,6 +857,7 @@ class S3DVG extends HTMLElement {
     const started=performance.now();
     try {
       this._renderUnsafe();
+      this._lastRenderDuration=performance.now()-started;
       const now=performance.now();
       if(!this._lastRenderDiagnostic||now-this._lastRenderDiagnostic>=1000){
         this._lastRenderDiagnostic=now;
@@ -972,6 +1001,7 @@ class S3DVG extends HTMLElement {
     }
     if(defs.childNodes.length)this.svg.append(defs);
     this.svg.append(output);
+    this._renderDebugOverlay();
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }
 }

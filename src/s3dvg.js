@@ -474,7 +474,55 @@ class S3DVG extends HTMLElement {
   _scene() {
     const objects=[];
     const sceneRotate=makeRotator(this.rotation.x,this.rotation.y,this.rotation.z);
-    const debugStats={tested:0,culled:0,visible:0,textured:0};
+    const debugStats={tested:0,culled:0,visible:0,textured:0,chunkCulled:0};
+    // Conservative camera-frustum tests on 8x8 procedural surface chunks.
+    // This never removes faces based on winding/front-facing direction.
+    const vb=this.svg?.viewBox?.baseVal;
+    const viewWidth=vb?.width||num(this,"width",700),viewHeight=vb?.height||num(this,"height",500);
+    const cam=this.camera,forward=normalize({x:cam.tx-cam.x,y:cam.ty-cam.y,z:cam.tz-cam.z});
+    const upRef=Math.abs(forward.y)>.999?{x:0,y:0,z:1}:{x:0,y:-1,z:0};
+    const right=normalize(cross(upRef,forward)),down=normalize(cross(right,forward));
+    const tanHalf=Math.tan(rad(cam.fov)/2),aspect=viewWidth/viewHeight;
+    const chunkOutside=(grid,i0,i1,j0,j1,node,owner)=>{
+      let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+      for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
+        const p=grid[i][j];
+        if(p.x<minX)minX=p.x;if(p.x>maxX)maxX=p.x;
+        if(p.y<minY)minY=p.y;if(p.y>maxY)maxY=p.y;
+        if(p.z<minZ)minZ=p.z;if(p.z>maxZ)maxZ=p.z;
+      }
+      const chain=[];
+      for(let parent=node||owner;parent&&parent!==this;parent=parent.parentElement)
+        if(parent.matches("pivotable, group")||(parent===node&&parent.querySelector(":scope > animate")))chain.unshift(parent);
+      const transforms=chain.map(parent=>{
+        const pivot=parent.tagName.toLowerCase()==="pivotable"||(parent===node&&!!parent.querySelector(":scope > animate"));
+        let rx,ry,rz,tx,ty,tz;
+        if(pivot){rx=rad(num(parent,"rotate-x"));ry=rad(num(parent,"rotate-y"));rz=rad(num(parent,"rotate-z"));tx=num(parent,"x");ty=num(parent,"y");tz=num(parent,"z");}
+        else{
+          const tr=(parent.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+          const rot=(parent.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+          [tx,ty,tz]=tr.length===3&&tr.every(Number.isFinite)?tr:[0,0,0];
+          [rx,ry,rz]=(rot.length===3&&rot.every(Number.isFinite)?rot:[0,0,0]).map(rad);
+        }
+        const turn=makeRotator(rx,ry,rz);
+        return p=>{const q=turn(p);return {x:q.x+tx,y:q.y+ty,z:q.z+tz};};
+      });
+      const outside=[true,true,true,true,true];
+      for(let mask=0;mask<8;mask++){
+        let p={x:mask&1?maxX:minX,y:mask&2?maxY:minY,z:mask&4?maxZ:minZ};
+        for(const apply of transforms)p=apply(p);
+        p=sceneRotate(p);
+        const dx=p.x-cam.x,dy=p.y-cam.y,dz=p.z-cam.z;
+        const sx=dx*right.x+dy*right.y+dz*right.z;
+        const sy=dx*down.x+dy*down.y+dz*down.z;
+        const depth=dx*forward.x+dy*forward.y+dz*forward.z;
+        const planes=cam.projection==="orthographic"
+          ?[depth-1,sx+viewWidth/2,viewWidth/2-sx,sy+viewHeight/2,viewHeight/2-sy]
+          :[depth-1,sx+depth*tanHalf*aspect,depth*tanHalf*aspect-sx,sy+depth*tanHalf,depth*tanHalf-sy];
+        for(let k=0;k<5;k++)if(planes[k]>0)outside[k]=false;
+      }
+      return outside.some(Boolean);
+    };
     // Textures activate automatically when declared. Set image-textures="false"
     // to disable them for maximum performance in image-free or heavy scenes.
     // Associations are indexed once per frame, never searched per triangle.
@@ -624,9 +672,14 @@ class S3DVG extends HTMLElement {
         }
         vertices=vertices.map(transform);
       }
-      const world=vertices.map(sceneRotate);
-      const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));
-      const center=world.reduce((a,p)=>({x:a.x+p.x/vertices.length,y:a.y+p.y/vertices.length,z:a.z+p.z/vertices.length}),{x:0,y:0,z:0});
+      const world=new Array(vertices.length);
+      let centerX=0,centerY=0,centerZ=0;
+      for(let i=0;i<vertices.length;i++){
+        const p=sceneRotate(vertices[i]);world[i]=p;
+        centerX+=p.x/vertices.length;centerY+=p.y/vertices.length;centerZ+=p.z/vertices.length;
+      }
+      const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[1])));
+      const center={x:centerX,y:centerY,z:centerZ};
       const toCamera=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
       const facing=n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z;
       const culling=faceContext.culling;
@@ -666,15 +719,22 @@ class S3DVG extends HTMLElement {
         depth:(center.x-this.camera.x)*toCamera.x+(center.y-this.camera.y)*toCamera.y+(center.z-this.camera.z)*toCamera.z,owner,filter:source?.getAttribute("filter")||null,texture:(isWireframe&&facing<=0)?null:texture
       });
     };
+    this._meshCache??=new WeakMap();
     this.querySelectorAll("mesh").forEach(node=>{
-      const vertices=parseTriples(node.getAttribute("vertices")||"").map(([x,y,z])=>({x,y,z}));
-      const faces=(node.getAttribute("faces")||"").trim().split(/[;]+/).map(face=>face.trim().split(/[\s,]+/).map(Number));
-      for(const face of faces){
-        if(face.length<3||!face.every(i=>Number.isInteger(i)&&i>=0&&i<vertices.length))continue;
-        pushFace(face.map(i=>vertices[i]),node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("pivotable"),node);
+      const vertexText=node.getAttribute("vertices")||"",faceText=node.getAttribute("faces")||"";
+      const signature=vertexText+"|"+faceText;
+      let geometry=this._meshCache.get(node);
+      if(!geometry||geometry.signature!==signature){
+        const vertices=parseTriples(vertexText).map(([x,y,z])=>({x,y,z}));
+        const faces=faceText.trim().split(/[;]+/).map(face=>face.trim().split(/[\\s,]+/).map(Number));
+        geometry={signature,vertices,faces};this._meshCache.set(node,geometry);
+      }
+      for(const face of geometry.faces){
+        if(face.length<3||!face.every(i=>Number.isInteger(i)&&i>=0&&i<geometry.vertices.length))continue;
+        pushFace(face.map(i=>geometry.vertices[i]),node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("pivotable"),node);
       }
     });
-    // Procedural mathematical curves: evaluate x(t), y(t), z(t) and
+    // Procedural mathematical curves:    // Procedural mathematical curves: evaluate x(t), y(t), z(t) and
     // feed the sampled 3D points through the same projection pipeline as lines.
     this.querySelectorAll("s3d-math").forEach(node=>{
       const mode=(node.getAttribute("mode")||"curve").toLowerCase();
@@ -731,72 +791,16 @@ class S3DVG extends HTMLElement {
         const stroke=node.getAttribute("stroke")||"none";
         const opacity=num(node,"opacity",1);
         const owner=node.closest("pivotable");
-        for(let i=0;i<xSteps;i++){
-          for(let j=0;j<zSteps;j++){
+        const chunkSize=8;
+        for(let ci=0;ci<uSteps;ci+=chunkSize)for(let cj=0;cj<vSteps;cj+=chunkSize){
+          const ie=Math.min(uSteps,ci+chunkSize),je=Math.min(vSteps,cj+chunkSize);
+          if(chunkOutside(grid,ci,ie,cj,je,node,owner)){debugStats.chunkCulled++;continue;}
+          for(let i=ci;i<ie;i++)for(let j=cj;j<je;j++)
             pushFace([grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]],fill,stroke,opacity,owner,node);
-          }
         }
         return;
       }
-      if(mode==="parametric"){
-        const parseRange=(attribute,fallback)=> {
-          const values=(node.getAttribute(attribute)||fallback).trim().split(/[ ,]+/).map(Number);
-          return values.length===2&&values.every(Number.isFinite)&&values[0]!==values[1]?values:null;
-        };
-        const uRange=parseRange("u-range","0 6.283185307179586");
-        const vRange=parseRange("v-range","-30 30");
-        const stepValues=(node.getAttribute("steps")||"32 8").trim().split(/[ ,]+/).map(Number);
-        if(!uRange||!vRange||stepValues.length!==2||!stepValues.every(Number.isFinite)){
-          this._diag("warn","Invalid s3d-math parametric ranges or steps",{uRange:node.getAttribute("u-range"),vRange:node.getAttribute("v-range"),steps:node.getAttribute("steps")});
-          return;
-        }
-        const uSteps=Math.round(clamp(stepValues[0],2,240));
-        const vSteps=Math.round(clamp(stepValues[1],2,120));
-        const expressions=["x","y","z"].map(axis=>node.getAttribute(axis)||"0");
-        const signature=JSON.stringify(["parametric",expressions,uRange,vRange,uSteps,vSteps]);
-        this._mathGeometryCache??=new WeakMap();
-        let cached=this._mathGeometryCache.get(node);
-        if(!cached||cached.signature!==signature){
-          let evaluators;
-          try{
-            evaluators=expressions.map(expression=>new Function("u","v","Math",'"use strict"; return ('+expression+');'));
-          }catch(error){
-            this._diag("error","Invalid s3d-math parametric expression",{expressions,error:String(error)});
-            return;
-          }
-          const grid=[];
-          try{
-            for(let i=0;i<=uSteps;i++){
-              const u=uRange[0]+(uRange[1]-uRange[0])*i/uSteps;
-              const row=[];
-              for(let j=0;j<=vSteps;j++){
-                const v=vRange[0]+(vRange[1]-vRange[0])*j/vSteps;
-                const values=evaluators.map(evaluate=>Number(evaluate(u,v,Math)));
-                if(!values.every(Number.isFinite))throw new Error("Expression returned a non-finite coordinate");
-                row.push({x:values[0],y:values[1],z:values[2]});
-              }
-              grid.push(row);
-            }
-          }catch(error){
-            this._diag("error","s3d-math parametric evaluation failed",{expressions,error:String(error)});
-            return;
-          }
-          cached={signature,grid};
-          this._mathGeometryCache.set(node,cached);
-        }
-        const grid=cached.grid;
-        const fill=node.getAttribute("fill")||"#8b5cf6";
-        const stroke=node.getAttribute("stroke")||"none";
-        const opacity=num(node,"opacity",1);
-        const owner=node.closest("pivotable");
-        for(let i=0;i<uSteps;i++){
-          for(let j=0;j<vSteps;j++){
-            // Each grid cell becomes a quad; pushFace handles transforms,
-            // lighting, culling, depth sorting, and SVG projection.
-            pushFace([grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]],fill,stroke,opacity,owner,node);
-          }
-        }
-        return;
+      if(mode!=="curve"){        return;
       }
       if(mode!=="curve")return;
       const range=(node.getAttribute("t-range")||"0 6.283185307179586").trim().split(/[ ,]+/).map(Number);
@@ -1117,7 +1121,7 @@ class S3DVG extends HTMLElement {
     if(show.includes("orientation"))lines.push("FB: "+orientation.fb+"   LR: "+orientation.lr+"   UD: "+orientation.ud);
     if(show.includes("camera"))lines.push("Camera: "+[c.x,c.y,c.z].map(v=>v.toFixed(1)).join(", ")+"  Target: "+[c.tx,c.ty,c.tz].map(v=>v.toFixed(1)).join(", "));
     if(show.includes("stats"))lines.push("Generated: "+(this._lastSceneCounts?.faces||0)+"  Render: "+(this._lastRenderedCount||0)+"  Time: "+(this._lastRenderDuration||0).toFixed(2)+" ms");
-    if(show.includes("culling"))lines.push("Backface culled: "+(this._debugStats?.culled||0)+"  Off-screen: "+(this._lastFrustumCulled||0));
+    if(show.includes("culling"))lines.push("Backface culled: "+(this._debugStats?.culled||0)+"  Chunk culled: "+(this._debugStats?.chunkCulled||0)+"  Off-screen: "+(this._lastFrustumCulled||0));
     if(show.includes("textures"))lines.push("Textured faces: "+(this._debugStats?.textured||0)+"  Images: "+this._imagePreloads.size);
     if(show.includes("rotation"))lines.push("Scene rotation: "+[this.rotation.x,this.rotation.y,this.rotation.z].map(v=>(v*180/Math.PI).toFixed(1)+"°").join(", "));
     if(show.includes("diagnostics")){
@@ -1177,7 +1181,8 @@ class S3DVG extends HTMLElement {
     const down=normalize(cross(right,forward));
     const projection={c,forward,right,down,focal:(h/2)/Math.tan(rad(c.fov)/2)};
     const output=document.createDocumentFragment();
-    const faces=this._scene().sort((a,b)=>a.depth-b.depth);
+    const faces=this._scene();
+    if(faces.length>1)faces.sort((a,b)=>a.depth-b.depth);
     this._lastRenderFaceCount=faces.filter(item=>!item.isLine&&!item.isText).length;
     this._lastSceneCounts={objects:faces.length,faces:this._lastRenderFaceCount,lines:faces.filter(item=>item.isLine).length,text:faces.filter(item=>item.isText).length};
     const defs=el("defs");

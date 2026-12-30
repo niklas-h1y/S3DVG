@@ -476,10 +476,7 @@ class S3DVG extends HTMLElement {
       const culling=source?.closest("culling")||this.querySelector(":scope > culling");
       const cullingEnabled=culling ? culling.getAttribute("enabled")!=="false" : true;
       const wireframe=source?.closest("wireframe")||this.querySelector(":scope > wireframe");
-      // An all-sided image makes a wireframe behave like a textured solid:
-      // cull its rear faces so they cannot show through the front image.
-      const solidTexturedWireframe=!!wireframe&&!!texture&&imageSide==="all";
-      if(cullingEnabled&&facing<=0&&(!wireframe||solidTexturedWireframe))return;
+      if(cullingEnabled&&facing<=0&&!wireframe)return;
       const material=source?.closest("material")||this.querySelector(":scope > material");
       const shading=material?.getAttribute("shading")||"flat";
       const backFill=material?.getAttribute("back-fill");

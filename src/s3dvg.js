@@ -788,11 +788,17 @@ class S3DVG extends HTMLElement {
         }
         const grid=cached.grid,fill=node.getAttribute("fill")||"#8b5cf6",stroke=node.getAttribute("stroke")||"none";
         const opacity=num(node,"opacity",1),owner=node.closest("pivotable");
+        const cameraDistance=Math.max(1,Math.hypot(cam.x-cam.tx,cam.y-cam.ty,cam.z-cam.tz));
+        const cellWorld=Math.max(Math.abs(xRange[1]-xRange[0])/xSteps,Math.abs(zRange[1]-zRange[0])/zSteps);
+        const projectedCell=(viewHeight*.5/Math.tan(rad(cam.fov)/2))*cellWorld/cameraDistance;
+        const lodStride=node.getAttribute("lod")==="false"?1:(projectedCell<.75?4:projectedCell<1.5?2:1);
+        this._lastMathLodStride=Math.max(this._lastMathLodStride||1,lodStride);
         const quad=[null,null,null,null];
         for(const chunk of cached.chunks){
           if(chunkOutside(chunk,node,owner)){debugStats.chunkCulled++;continue;}
-          for(let i=chunk.i;i<chunk.ie;i++)for(let j=chunk.j;j<chunk.je;j++){
-            quad[0]=grid[i][j];quad[1]=grid[i+1][j];quad[2]=grid[i+1][j+1];quad[3]=grid[i][j+1];
+          for(let i=chunk.i;i<chunk.ie;i+=lodStride)for(let j=chunk.j;j<chunk.je;j+=lodStride){
+            const nextI=Math.min(chunk.ie,i+lodStride),nextJ=Math.min(chunk.je,j+lodStride);
+            quad[0]=grid[i][j];quad[1]=grid[nextI][j];quad[2]=grid[nextI][nextJ];quad[3]=grid[i][nextJ];
             pushFace(quad,fill,stroke,opacity,owner,node);
           }
         }
@@ -1162,7 +1168,7 @@ class S3DVG extends HTMLElement {
     if(show.includes("orientation"))lines.push("FB: "+orientation.fb+"   LR: "+orientation.lr+"   UD: "+orientation.ud);
     if(show.includes("camera"))lines.push("Camera: "+[c.x,c.y,c.z].map(v=>v.toFixed(1)).join(", ")+"  Target: "+[c.tx,c.ty,c.tz].map(v=>v.toFixed(1)).join(", "));
     if(show.includes("stats"))lines.push("Generated: "+(this._lastSceneCounts?.faces||0)+"  Render: "+(this._lastRenderedCount||0)+"  Time: "+(this._lastRenderDuration||0).toFixed(2)+" ms");
-    if(show.includes("culling"))lines.push("Backface culled: "+(this._debugStats?.culled||0)+"  Chunk culled: "+(this._debugStats?.chunkCulled||0)+"  Off-screen: "+(this._lastFrustumCulled||0));
+    if(show.includes("culling"))lines.push("Backface culled: "+(this._debugStats?.culled||0)+"  Chunk culled: "+(this._debugStats?.chunkCulled||0)+"  Off-screen: "+(this._lastFrustumCulled||0)+"  LOD: "+(this._lastMathLodStride||1)+"x");
     if(show.includes("textures"))lines.push("Textured faces: "+(this._debugStats?.textured||0)+"  Images: "+this._imagePreloads.size);
     if(show.includes("rotation"))lines.push("Scene rotation: "+[this.rotation.x,this.rotation.y,this.rotation.z].map(v=>(v*180/Math.PI).toFixed(1)+"°").join(", "));
     if(show.includes("diagnostics")){
@@ -1251,6 +1257,7 @@ class S3DVG extends HTMLElement {
       return screen;
     };
     const output=document.createDocumentFragment();
+    this._lastMathLodStride=1;
     const faces=this._scene();
     if(faces.length>1)faces.sort((a,b)=>a.depth-b.depth);
     let sceneFaceCount=0,sceneLineCount=0,sceneTextCount=0;

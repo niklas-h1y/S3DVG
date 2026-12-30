@@ -479,7 +479,7 @@ class S3DVG extends HTMLElement {
     // These tests never reject a face because of its winding/front-facing direction.
     const vb=this.svg?.viewBox?.baseVal;
     const viewWidth=vb?.width||num(this,"width",700),viewHeight=vb?.height||num(this,"height",500);
-    const cam=this.camera,forward=normalize({x:cam.tx-cam.x,y:cam.ty-cam.y,z:cam.tz-c.z});
+    const cam=this.camera,forward=normalize({x:cam.tx-cam.x,y:cam.ty-cam.y,z:cam.tz-cam.z});
     const upRef=Math.abs(forward.y)>.999?{x:0,y:0,z:1}:{x:0,y:-1,z:0};
     const right=normalize(cross(upRef,forward)),down=normalize(cross(right,forward));
     const tanHalf=Math.tan(rad(cam.fov)/2),aspect=viewWidth/viewHeight;

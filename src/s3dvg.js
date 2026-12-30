@@ -297,7 +297,13 @@ class S3DVG extends HTMLElement {
     if(attribute==="rotation"||attribute==="position"){
       const names=attribute==="rotation"?["rotate-x","rotate-y","rotate-z"]:["x","y","z"];
       names.forEach((name,i)=>{if(values[i]!==undefined)target.setAttribute(name,values[i]);});
-    } else if(["rotate-x","rotate-y","rotate-z","x","y","z","opacity"].includes(attribute)){
+    } else if([
+      "rotate-x","rotate-y","rotate-z","x","y","z","opacity",
+      "radius","width","height","depth","segments","bottom-radius","top-radius",
+      "major-radius","minor-radius","tube-segments","divisions","bevel","bevel-segments"
+    ].includes(attribute)){
+      // Primitive dimensions are read again by _scene() on every frame, so
+      // changing these attributes regenerates the actual face geometry live.
       target.setAttribute(attribute,values[0]);
     }
   }

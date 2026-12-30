@@ -426,6 +426,11 @@ class S3DVG extends HTMLElement {
     }));
     const pushFace=(vertices,fill,stroke,opacity=1,owner=null,source=null)=>{
       if(vertices.length<3)return;
+      const localNormal=normalize(cross(sub(vertices[1],vertices[0]),sub(vertices[2],vertices[0])));
+      const imageNode=source?.id?[...this.querySelectorAll("s3d-image")].find(image=>image.getAttribute("target")?.replace(/^#/,"")===source.id):null;
+      const imageSide=imageNode?.getAttribute("side")||"all";
+      const sideForNormal=()=>[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0];
+      const texture=imageNode&&(imageSide==="all"||imageSide===sideForNormal())?{src:imageNode.getAttribute("src")||"",fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1)}:null;
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.
         const chain=[];
@@ -488,7 +493,7 @@ class S3DVG extends HTMLElement {
         stroke:isWireframe?(wireframe.getAttribute("stroke")||"#94a3b8"):stroke,
         dash:isWireframe&&facing<=0?(wireframe.getAttribute("back-dash")||"4 3"):null,
         opacity:isWireframe?num(wireframe,"opacity",opacity):opacity,
-        depth:center.z,owner,filter:source?.getAttribute("filter")||null
+        depth:center.z,owner,filter:source?.getAttribute("filter")||null,texture
       });
     };
     this.querySelectorAll("mesh").forEach(node=>{
@@ -732,6 +737,8 @@ class S3DVG extends HTMLElement {
     const vb=this.svg.viewBox.baseVal,w=vb.width,h=vb.height;
     this.svg.replaceChildren();
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
+    const textureDefs=el("defs");
+    let textureIndex=0;
     this._dragOwners=[];
     for(const item of faces){
       if(item.isLine){
@@ -754,10 +761,19 @@ class S3DVG extends HTMLElement {
       }
       const pts=item.vertices.map(p=>this._project(p,w,h));
       if(pts.some(p=>!p))continue;
+      let faceFill=item.fill,faceOpacity=item.opacity;
+      if(item.texture?.src){
+        const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+        const x=Math.min(...xs),y=Math.min(...ys),width=Math.max(1,Math.max(...xs)-x),height=Math.max(1,Math.max(...ys)-y);
+        const patternId=`s3dvg-texture-${textureIndex++}`;
+        const pattern=el("pattern",{id:patternId,patternUnits:"userSpaceOnUse",x,y,width,height});
+        pattern.append(el("image",{href:item.texture.src,x,y,width,height,preserveAspectRatio:item.texture.fit==="stretch"?"none":item.texture.fit==="contain"?"xMidYMid meet":"xMidYMid slice"}));
+        textureDefs.append(pattern);faceFill=`url(#${patternId})`;faceOpacity*=item.texture.opacity;
+      }
       const attrs={
         points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),
-        fill:item.fill,stroke:item.stroke==="seamless"?item.fill:item.stroke,
-        "stroke-width":item.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:item.opacity
+        fill:faceFill,stroke:item.stroke==="seamless"?item.fill:item.stroke,
+        "stroke-width":item.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:faceOpacity
       };
       if(item.filter)attrs.filter=item.filter;
       if(item.dash)attrs["stroke-dasharray"]=item.dash;
@@ -768,6 +784,7 @@ class S3DVG extends HTMLElement {
       }
       this.svg.append(el("polygon",attrs));
     }
+    if(textureDefs.childNodes.length)this.svg.prepend(textureDefs);
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }
 }

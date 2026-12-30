@@ -73,11 +73,32 @@ class S3DVG extends HTMLElement {
     this._dragOwners=[];
     this.svg=null;
     this._frame=0;
+    this._observer=null;
+    this._renderFrame=0;
   }
   connectedCallback() {
+    // Observe only light-DOM source markup; SVG output lives in the shadow root.
+    this._observer=new MutationObserver(records=>{
+      if(records.length)this._scheduleRender();
+    });
+    this._observer.observe(this,{subtree:true,childList:true,attributes:true,characterData:true});
     // Wait until the browser has completed the current parse/upgrade cycle.
-    // A frame boundary is later than a microtask and avoids reading a partial scene.
     this._scheduleInitialization();
+  }
+  disconnectedCallback() {
+    this._observer?.disconnect();
+    this._observer=null;
+    if(this._initFrame)cancelAnimationFrame(this._initFrame);
+    if(this._renderFrame)cancelAnimationFrame(this._renderFrame);
+    if(this._animationFrame)cancelAnimationFrame(this._animationFrame);
+    this._initFrame=this._renderFrame=this._animationFrame=0;
+  }
+  _scheduleRender() {
+    if(this._renderFrame)return;
+    this._renderFrame=requestAnimationFrame(()=>{
+      this._renderFrame=0;
+      if(this.isConnected&&this.svg)this.render();
+    });
   }
   attributeChangedCallback() {
     if(this.isConnected) this._scheduleInitialization();

@@ -580,7 +580,7 @@ class S3DVG extends HTMLElement {
         stroke:isWireframe?(wireframe.getAttribute("stroke")||"#94a3b8"):stroke,
         dash:isWireframe&&facing<=0?(wireframe.getAttribute("back-dash")||"4 3"):null,
         opacity:isWireframe?num(wireframe,"opacity",opacity):opacity,
-        depth:center.z,owner,filter:source?.getAttribute("filter")||null,texture:(isWireframe&&facing<=0)?null:texture
+        depth:(center.x-this.camera.x)*toCamera.x+(center.y-this.camera.y)*toCamera.y+(center.z-this.camera.z)*toCamera.z,owner,filter:source?.getAttribute("filter")||null,texture:(isWireframe&&facing<=0)?null:texture
       });
     };
     this.querySelectorAll("mesh").forEach(node=>{

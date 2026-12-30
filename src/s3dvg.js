@@ -80,6 +80,12 @@ function easeProgress(t,name) {
     default: return t;
   }
 }
+function parseTriples(value) {
+  const values=(value.match(/[-+]?(?:\\d*\\.)?\\d+(?:e[-+]?\\d+)?/gi)||[]).map(Number);
+  const triples=[];
+  for(let i=0;i+2<values.length;i+=3)triples.push(values.slice(i,i+3));
+  return triples;
+}
 function colorWithLight(color, intensity) {
   const hex=(color||"#8b5cf6").replace("#","");
   if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(hex)) return color||"#8b5cf6";
@@ -431,12 +437,11 @@ class S3DVG extends HTMLElement {
         stroke:isWireframe?(wireframe.getAttribute("stroke")||"#94a3b8"):stroke,
         dash:isWireframe&&facing<=0?(wireframe.getAttribute("back-dash")||"4 3"):null,
         opacity:isWireframe?num(wireframe,"opacity",opacity):opacity,
-        depth:center.z,owner
+        depth:center.z,owner,filter:source?.getAttribute("filter")||null
       });
     };
     this.querySelectorAll("mesh").forEach(node=>{
-      const raw=(node.getAttribute("vertices")||"").trim().split(/[;]+/).map(v=>v.trim().split(/[\\s,]+/).map(Number));
-      const vertices=raw.filter(v=>v.length===3&&v.every(Number.isFinite)).map(([x,y,z])=>({x,y,z}));
+      const vertices=parseTriples(node.getAttribute("vertices")||"").map(([x,y,z])=>({x,y,z}));
       const faces=(node.getAttribute("faces")||"").trim().split(/[;]+/).map(face=>face.trim().split(/[\\s,]+/).map(Number));
       for(const face of faces){
         if(face.length<3||!face.every(i=>Number.isInteger(i)&&i>=0&&i<vertices.length))continue;
@@ -448,8 +453,7 @@ class S3DVG extends HTMLElement {
       if(tag==="line"){
         points.push({x:num(node,"x1"),y:num(node,"y1"),z:num(node,"z1")},{x:num(node,"x2"),y:num(node,"y2"),z:num(node,"z2")});
       } else {
-        const raw=(node.getAttribute("points")||"").trim().split(/[;]+/).map(v=>v.trim().split(/[\\s,]+/).map(Number));
-        for(const p of raw)if(p.length===3&&p.every(Number.isFinite))points.push({x:p[0],y:p[1],z:p[2]});
+        for(const p of parseTriples(node.getAttribute("points")||""))points.push({x:p[0],y:p[1],z:p[2]});
       }
       if(points.length<2)return;
       const chain=[];
@@ -697,6 +701,7 @@ class S3DVG extends HTMLElement {
         fill:item.fill,stroke:item.stroke==="seamless"?item.fill:item.stroke,
         "stroke-width":item.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:item.opacity
       };
+      if(item.filter)attrs.filter=item.filter;
       if(item.dash)attrs["stroke-dasharray"]=item.dash;
       if(item.owner&&item.owner.getAttribute("enabled")==="true"){
         const index=this._dragOwners.push(item.owner)-1;

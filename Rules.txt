@@ -1,0 +1,15 @@
+S3DVG — Repository Rules for AI Agents
+
+These instructions apply to every AI assistant or automated agent working in this repository. Follow them unless the repository owner explicitly changes them.
+
+1. Never edit README.md.
+2. Never edit example.txt.
+3. Push all project changes directly to the main branch.
+4. Do not create pull requests. Do not use feature branches for project work.
+5. Before changing files, inspect the existing implementation and preserve unrelated work.
+6. Keep the project dependency-free unless the owner explicitly approves a dependency.
+7. Do not claim a feature is implemented unless it exists in the code and has been validated.
+8. Prefer small, working increments. Run available tests or browser checks after changes and report anything that could not be tested.
+9. Keep this Rules.txt file accurate. Change it only when the repository owner gives updated instructions.
+
+When uncertain, preserve the repository and ask one concise clarification rather than violating these rules.

@@ -763,11 +763,18 @@ class S3DVG extends HTMLElement {
       if(pts.some(p=>!p))continue;
       let faceFill=item.fill,faceOpacity=item.opacity;
       if(item.texture?.src){
-        const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
-        const x=Math.min(...xs),y=Math.min(...ys),width=Math.max(1,Math.max(...xs)-x),height=Math.max(1,Math.max(...ys)-y);
         const patternId=`s3dvg-texture-${textureIndex++}`;
-        const pattern=el("pattern",{id:patternId,patternUnits:"userSpaceOnUse",x,y,width,height});
-        pattern.append(el("image",{href:item.texture.src,x,y,width,height,preserveAspectRatio:item.texture.fit==="stretch"?"none":item.texture.fit==="contain"?"xMidYMid meet":"xMidYMid slice"}));
+        // Use the polygon's own bounding box as the texture coordinate space.
+        // This avoids partial/offset image tiles when faces move or rotate.
+        const pattern=el("pattern",{
+          id:patternId,patternUnits:"objectBoundingBox",patternContentUnits:"objectBoundingBox",
+          x:0,y:0,width:1,height:1,viewBox:"0 0 1 1",
+          preserveAspectRatio:item.texture.fit==="stretch"?"none":item.texture.fit==="contain"?"xMidYMid meet":"xMidYMid slice"
+        });
+        pattern.append(el("image",{
+          href:item.texture.src,x:0,y:0,width:1,height:1,
+          preserveAspectRatio:item.texture.fit==="stretch"?"none":item.texture.fit==="contain"?"xMidYMid meet":"xMidYMid slice"
+        }));
         textureDefs.append(pattern);faceFill=`url(#${patternId})`;faceOpacity*=item.texture.opacity;
       }
       const attrs={

@@ -492,7 +492,7 @@ class S3DVG extends HTMLElement {
         if(p.z<minZ)minZ=p.z;if(p.z>maxZ)maxZ=p.z;
       }
       const chain=[];
-      for(let parent=node||owner;parent&&parent!==this;parent=parent.parentElement)
+      for(let parent=owner?(node||owner):null;parent&&parent!==this;parent=parent.parentElement)
         if(parent.matches("pivotable, group")||(parent===node&&parent.querySelector(":scope > animate")))chain.unshift(parent);
       const transforms=chain.map(parent=>{
         const pivot=parent.tagName.toLowerCase()==="pivotable"||(parent===node&&!!parent.querySelector(":scope > animate"));

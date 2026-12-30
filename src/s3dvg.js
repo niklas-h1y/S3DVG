@@ -922,6 +922,11 @@ class S3DVG extends HTMLElement {
     this._lastRenderFaceCount=faces.filter(item=>!item.isLine&&!item.isText).length;
     this._lastSceneCounts={objects:faces.length,faces:this._lastRenderFaceCount,lines:faces.filter(item=>item.isLine).length,text:faces.filter(item=>item.isText).length};
     const defs=el("defs");
+    // _renderUnsafe replaces the SVG contents on every frame, so restore
+    // declarative scene definitions (gradients, filters, clip paths, etc.)
+    // before adding renderer-generated texture definitions.
+    const sourceDefs=this.querySelector(":scope > defs");
+    if(sourceDefs){for(const child of sourceDefs.childNodes){const clone=cloneSVGNode(child);if(clone)defs.append(clone);}}
     const textureGroups=new Map();
     let textureIndex=0;
     this._dragOwners=[];

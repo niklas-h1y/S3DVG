@@ -85,37 +85,111 @@ class S3DVG extends HTMLElement {
 
   }
   _bindDragging() {
+    this._pointers=new Map();
+    this._activeOwner=null;
+    this._gesture=null;
+    const ownerFromEvent=e=>{
+      const face=e.target.closest?.("[data-drag-index]");
+      if(!face)return null;
+      return this._dragOwners[Number(face.getAttribute("data-drag-index"))]||null;
+    };
+    const permitted=(owner,kind)=>owner?.getAttribute("enabled")==="true" &&
+      owner.getAttribute(`allow-${kind}`)!=="false";
+    const viewScale=()=>{
+      const rect=this.svg.getBoundingClientRect(),vb=this.svg.viewBox.baseVal;
+      return {x:vb.width/rect.width,y:vb.height/rect.height};
+    };
+    const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+    const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+    const beginGesture=()=>{
+      const points=[...this._pointers.values()];
+      if(points.length<2)return;
+      const scale=viewScale(),mid=midpoint(points[0],points[1]);
+      this.drag=null;
+      this._gesture={
+        distance:Math.max(1,distance(points[0],points[1])),
+        midpoint:mid,
+        scale
+      };
+      this.svg.style.cursor="grab";
+    };
     this.svg.addEventListener("pointerdown",e=>{
-      const face=e.target.closest("[data-drag-index]");
-      if(!face)return;
-      const owner=this._dragOwners[Number(face.getAttribute("data-drag-index"))];
-      if(!owner || owner.getAttribute("enabled")!=="true")return;
-      const rect=this.svg.getBoundingClientRect();
-      const vb=this.svg.viewBox.baseVal;
-      const scaleX=vb.width/rect.width, scaleY=vb.height/rect.height;
-      if(this.drag)return;
-      this.drag={owner,x:e.clientX,y:e.clientY,scaleX,scaleY,pointerId:e.pointerId};
-      this.svg.setPointerCapture(e.pointerId);
-      this.svg.style.cursor="grabbing";
+      const owner=ownerFromEvent(e);
+      if(this._pointers.size===0){
+        if(!owner || owner.getAttribute("enabled")!=="true")return;
+        this._activeOwner=owner;
+      } else if(!this._activeOwner || e.target!==this.svg && !owner) {
+        // The second finger may land on an empty part of the same model canvas.
+        if(e.pointerType==="mouse")return;
+      }
+      if(this._pointers.size>=2)return;
+      this._pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      try{this.svg.setPointerCapture(e.pointerId);}catch{}
+      if(this._pointers.size===2){
+        beginGesture();
+      } else {
+        const scale=viewScale();
+        this.drag={owner:this._activeOwner,x:e.clientX,y:e.clientY,scaleX:scale.x,scaleY:scale.y,pointerId:e.pointerId};
+        this.svg.style.cursor="grabbing";
+      }
       e.preventDefault();
     });
     this.svg.addEventListener("pointermove",e=>{
-      if(!this.drag || e.pointerId!==this.drag.pointerId)return;
-      const d=this.drag, dx=(e.clientX-d.x)*d.scaleX, dy=(e.clientY-d.y)*d.scaleY;
-      d.x=e.clientX; d.y=e.clientY;
-      // Grab-and-turn mapping: the object's visible surface follows the pointer.
-      d.owner.setAttribute("rotate-y",num(d.owner,"rotate-y")+dx*.55);
-      d.owner.setAttribute("rotate-x",num(d.owner,"rotate-x")-dy*.55);
-      this.render();
+      if(!this._pointers.has(e.pointerId))return;
+      this._pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(this._pointers.size>=2 && this._gesture){
+        const points=[...this._pointers.values()];
+        const nextDistance=Math.max(1,distance(points[0],points[1]));
+        const nextMid=midpoint(points[0],points[1]);
+        const g=this._gesture,owner=this._activeOwner;
+        if(permitted(owner,"zoom")){
+          this.camera.z=clamp(this.camera.z*g.distance/nextDistance,100,2400);
+        }
+        if(permitted(owner,"pan")){
+          const dx=(nextMid.x-g.midpoint.x)*g.scale.x;
+          const dy=(nextMid.y-g.midpoint.y)*g.scale.y;
+          const focal=(this.svg.viewBox.baseVal.height/2)/Math.tan(rad(this.camera.fov)/2);
+          const worldPerPixel=this.camera.projection==="orthographic"?1:this.camera.z/focal;
+          this.camera.x-=dx*worldPerPixel;
+          this.camera.y-=dy*worldPerPixel;
+        }
+        g.distance=nextDistance;
+        g.midpoint=nextMid;
+        this.render();
+        e.preventDefault();
+        return;
+      }
+      if(this.drag && e.pointerId===this.drag.pointerId && permitted(this.drag.owner,"rotate")){
+        const d=this.drag,dx=(e.clientX-d.x)*d.scaleX,dy=(e.clientY-d.y)*d.scaleY;
+        d.x=e.clientX;d.y=e.clientY;
+        d.owner.setAttribute("rotate-y",num(d.owner,"rotate-y")+dx*.55);
+        d.owner.setAttribute("rotate-x",num(d.owner,"rotate-x")-dy*.55);
+        this.render();
+        e.preventDefault();
+      }
     });
     const end=e=>{
-      if(this.drag && e.pointerId!==undefined && e.pointerId!==this.drag.pointerId)return;
+      if(!this._pointers.has(e.pointerId))return;
+      this._pointers.delete(e.pointerId);
       this.drag=null;
+      this._gesture=null;
+      if(this._pointers.size===1){
+        // Do not turn the remaining finger into a rotation after a pinch/pan.
+        this._pointers.clear();
+      }
+      this._activeOwner=null;
       this.svg.style.cursor="";
     };
     this.svg.addEventListener("pointerup",end);
     this.svg.addEventListener("pointercancel",end);
     this.svg.addEventListener("lostpointercapture",end);
+    this.svg.addEventListener("wheel",e=>{
+      const owner=ownerFromEvent(e)||this._activeOwner;
+      if(!permitted(owner,"zoom"))return;
+      this.camera.z=clamp(this.camera.z*Math.exp(e.deltaY*.001),100,2400);
+      this.render();
+      e.preventDefault();
+    },{passive:false});
   }
   _cameraFromMarkup() {
     const c=this.querySelector("camera");

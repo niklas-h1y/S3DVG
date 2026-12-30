@@ -182,7 +182,7 @@ class S3DVG extends HTMLElement {
       const v=[[-w,-h,-d],[w,-h,-d],[w,h,-d],[-w,h,-d],[-w,-h,d],[w,-h,d],[w,h,d],[-w,h,d]]
         .map(([a,b,c])=>({x:x+a,y:y+b,z:z+c}));
       const faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]];
-      faces.forEach(f=>pushFace(f.map(i=>v[i]),node.getAttribute("fill")||"#3b82f6",node.getAttribute("stroke")||"#172554",num(node,"opacity",1),node.closest("pivotable")));
+      faces.forEach(f=>pushFace(f.map(i=>v[i]),node.getAttribute("fill")||"#3b82f6",node.getAttribute("stroke")||"#172554",num(node,"opacity",1),node.closest("pivotable"),node));
     });
     this.querySelectorAll("sphere").forEach(node=>{
       const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
@@ -208,7 +208,7 @@ class S3DVG extends HTMLElement {
       }
       for(let i=0;i<segments;i++){
         const next=(i+1)%segments;
-        pushFace([bottom[i],bottom[next],top[next],top[i]],fill,stroke,opacity,node.closest("pivotable"));
+        pushFace([bottom[i],bottom[next],top[next],top[i]],fill,stroke,opacity,node.closest("pivotable"),node);
       }
       pushFace([...bottom].reverse(),fill,stroke,opacity,node.closest("pivotable"));
       pushFace(top,fill,stroke,opacity,node.closest("pivotable"));

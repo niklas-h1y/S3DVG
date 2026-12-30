@@ -944,7 +944,8 @@ class S3DVG extends HTMLElement {
         if(preload.complete&&preload.naturalWidth){
           if(!preload._s3dvgLoadEventSent){preload._s3dvgLoadEventSent=true;this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src:item.texture.src},bubbles:true}));}
           const iw=preload.naturalWidth,ih=preload.naturalHeight;
-          for(const indices of [[0,1,2],[0,2,3]]){
+          const triangles=Array.from({length:Math.max(0,item.vertices.length-2)},(_,i)=>[0,i+1,i+2]);
+          for(const indices of triangles){
             const uv=indices.map(index=>({...item.texture.uv[index]}));
             for(let i=1;i<3;i++){while(uv[i].u-uv[0].u>.5)uv[i].u-=1;while(uv[i].u-uv[0].u<-.5)uv[i].u+=1;}
             const src=uv.map(p=>({x:p.u*iw,y:p.v*ih})),dst=indices.map(index=>pts[index]);

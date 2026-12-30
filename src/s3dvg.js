@@ -537,6 +537,7 @@ class S3DVG extends HTMLElement {
     const textureNodeBySource=new WeakMap();
     const faceContextBySource=new WeakMap();
     const transformBySource=new WeakMap();
+    const worldVertexCacheBySource=new WeakMap();
     const meshTextureBounds=new WeakMap();
     const imageIndexByNode=new WeakMap(imageNodes.map((node,index)=>[node,index]));
     let nextTextureShapeId=0;
@@ -643,10 +644,10 @@ class S3DVG extends HTMLElement {
         };
         if(source)faceContextBySource.set(source,faceContext);
       }
+      let transform=null;
       if(owner) {
-        // Build each source's ancestor transform chain once per frame, then
-        // reuse it for every face emitted by procedural geometry.
-        let transform=transformBySource.get(source);
+        // Build each source's ancestor transform chain once per frame.
+        transform=transformBySource.get(source);
         if(!transform){
           const transforms=faceContext.chain.map(node=>{
             const isPivot=node.tagName.toLowerCase()==="pivotable" || (node===source && !!node.querySelector(":scope > animate"));
@@ -663,19 +664,23 @@ class S3DVG extends HTMLElement {
             const turn=makeRotator(rx,ry,rz);
             return p=>{const q=turn(p);return {x:q.x+tx,y:q.y+ty,z:q.z+tz};};
           });
-          transform=vertex=>{
-            let p=vertex;
-            for(const apply of transforms)p=apply(p);
-            return p;
-          };
+          transform=vertex=>{let p=vertex;for(const apply of transforms)p=apply(p);return p;};
           if(source)transformBySource.set(source,transform);
         }
-        vertices=vertices.map(transform);
       }
+      let worldCache=source?worldVertexCacheBySource.get(source):null;
+      if(source&&!worldCache){worldCache=new WeakMap();worldVertexCacheBySource.set(source,worldCache);}
       const world=new Array(vertices.length);
       let centerX=0,centerY=0,centerZ=0;
       for(let i=0;i<vertices.length;i++){
-        const p=sceneRotate(vertices[i]);world[i]=p;
+        const vertex=vertices[i];
+        let p=worldCache?.get(vertex);
+        if(!p){
+          p=transform?transform(vertex):vertex;
+          p=sceneRotate(p);
+          if(worldCache)worldCache.set(vertex,p);
+        }
+        world[i]=p;
         centerX+=p.x/vertices.length;centerY+=p.y/vertices.length;centerZ+=p.z/vertices.length;
       }
       const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));
@@ -1203,6 +1208,13 @@ class S3DVG extends HTMLElement {
     const right=normalize(cross(upReference,forward));
     const down=normalize(cross(right,forward));
     const projection={c,forward,right,down,focal:(h/2)/Math.tan(rad(c.fov)/2)};
+    const projectedVertexCache=new WeakMap();
+    const projectVertex=p=>{
+      if(projectedVertexCache.has(p))return projectedVertexCache.get(p);
+      const screen=this._project(p,w,h,projection);
+      projectedVertexCache.set(p,screen);
+      return screen;
+    };
     const output=document.createDocumentFragment();
     const faces=this._scene();
     if(faces.length>1)faces.sort((a,b)=>a.depth-b.depth);
@@ -1219,7 +1231,7 @@ class S3DVG extends HTMLElement {
     this._lastRenderedCount=0;
     for(const item of faces){
       if(item.isLine){
-        const pts=item.vertices.map(p=>this._project(p,w,h,projection));
+        const pts=item.vertices.map(projectVertex);
         if(pts.some(p=>!p))continue;
         if(this._outsideViewport(pts,w,h)){this._lastFrustumCulled++;continue;}
         output.append(acquire("polyline",{points:pts.map(p=>p.x.toFixed(2)+","+p.y.toFixed(2)).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"}));

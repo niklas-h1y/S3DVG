@@ -26,7 +26,7 @@
     .preview{margin:0 12px 12px;overflow:hidden;border:1px solid #263750;border-radius:11px;background:#0b1423}
     .preview s3dvg{display:block;width:100%}
     .preview-note{padding:7px 12px;color:#91a8c8;font-size:.74rem;border-top:1px solid #263750}
-    .runtime-status{margin:0 12px 12px;padding:8px 10px;border:1px solid #66512e;border-radius:8px;background:#211b12;color:#f2d8a8;font:12px/1.5 ui-monospace,monospace}
+    .runtime-status{margin:0 12px 12px;padding:8px 10px;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #66512e;border-radius:8px;background:#211b12;color:#f2d8a8;font:12px/1.5 ui-monospace,monospace}
     .code-label{padding:0 14px 7px;color:#91a8c8;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
     .code-wrap{margin:0 12px 12px;background:#080d17;border:1px solid #202c40;border-radius:10px}
     pre{margin:0;padding:15px;overflow:auto;max-height:230px;color:#c9dcf7;font:12.5px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}
@@ -203,34 +203,52 @@
 <script>
   (() => {
     const previews = [...document.querySelectorAll(".preview s3dvg")];
-    const status = (host, message) => {
+    const stamp = () => new Date().toLocaleTimeString();
+    const log = (host, message) => {
       const output = host.parentElement.querySelector(".runtime-status");
-      if (output) output.textContent = message;
+      if (!output) return;
+      output.textContent = output.textContent
+        ? `${output.textContent}\n[${stamp()}] ${message}`
+        : `[${stamp()}] ${message}`;
+      output.scrollTop = output.scrollHeight;
     };
+    const logAll = message => previews.forEach(host => log(host, message));
+
     document.addEventListener("s3dvg-render", event => {
       const host = event.target;
       if (!(host instanceof HTMLElement) || host.tagName.toLowerCase() !== "s3dvg") return;
       const svg = host.shadowRoot?.querySelector("svg");
       const faces = svg?.querySelectorAll("polygon").length ?? 0;
-      status(host, svg ? (faces ? `Renderer OK · ${faces} SVG faces generated` : "Renderer ran, but generated 0 faces · scene geometry or culling issue") : "Renderer event fired, but SVG element is missing");
+      log(host, svg
+        ? (faces ? `Renderer event · ${faces} SVG faces generated` : "Renderer event · SVG exists but contains 0 faces")
+        : "Renderer event · SVG element is missing");
     });
+
     window.addEventListener("error", event => {
-      const message = event.message || "Script failed to load";
-      previews.forEach(host => status(host, `JavaScript error · ${message}`));
-    });
+      if (event.target && event.target !== window) {
+        const resource = event.target;
+        logAll(`Resource load error · ${resource.src || resource.href || resource.tagName || "unknown resource"}`);
+        return;
+      }
+      logAll(`JavaScript error · ${event.message || "unknown error"} · ${event.filename || "unknown file"}:${event.lineno || 0}:${event.colno || 0}`);
+    }, true);
+
     window.addEventListener("unhandledrejection", event => {
-      previews.forEach(host => status(host, `Unhandled promise rejection · ${String(event.reason)}`));
+      const reason = event.reason;
+      logAll(`Unhandled promise rejection · ${reason?.stack || reason?.message || String(reason)}`);
     });
+
+    logAll("Diagnostics started · waiting for custom element registration");
     window.setTimeout(() => {
-      const registered = customElements.get("s3dvg");
+      if (!customElements.get("s3dvg")) {
+        logAll("CHECK FAILED · custom element s3dvg is not registered");
+        return;
+      }
       previews.forEach(host => {
-        if (!registered) {
-          status(host, "Renderer not registered · src/s3dvg.js did not execute (check module loading/path)");
-          return;
-        }
         const svg = host.shadowRoot?.querySelector("svg");
-        if (!svg) status(host, "Custom element registered, but initialization produced no SVG");
-        else if (!svg.querySelector("polygon")) status(host, "SVG initialized, but no faces were generated");
+        if (!svg) log(host, "CHECK FAILED · element registered, but no SVG was initialized");
+        else if (!svg.querySelector("polygon")) log(host, "CHECK FAILED · SVG initialized, but no polygon faces were generated");
+        else log(host, "CHECK PASSED · renderer registered and SVG faces are present");
       });
     }, 1800);
   })();

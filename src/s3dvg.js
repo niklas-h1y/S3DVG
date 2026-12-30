@@ -429,10 +429,13 @@ class S3DVG extends HTMLElement {
   }
   _scene() {
     const objects=[];
-    // Image textures are opt-in: per-face SVG pattern fills are expensive on
-    // high-poly meshes and procedural spheres. Cache associations once per frame.
-    const imageTexturesEnabled=this.getAttribute("image-textures")==="true";
-    const imageNodes=imageTexturesEnabled?[...this.querySelectorAll("s3d-image")]:[];
+    // Textures activate automatically when declared. Set image-textures="false"
+    // to disable them for maximum performance in image-free or heavy scenes.
+    // Associations are indexed once per frame, never searched per triangle.
+    const imageNodes=this.getAttribute("image-textures")==="false"
+      ?[]
+      :[...this.querySelectorAll("s3d-image")];
+    const imageTexturesEnabled=imageNodes.length>0;
     const imageNodeByTarget=new Map(imageNodes
       .map((image,index)=>[(image.getAttribute("target")||"").trim().replace(/^#/,""),{image,index}])
       .filter(([target])=>target!==""));

@@ -104,7 +104,7 @@ class S3DVG extends HTMLElement {
       d.x=e.clientX; d.y=e.clientY;
       // Horizontal pointer movement rotates around the vertical axis;
       // vertical movement rotates around the horizontal axis.
-      d.owner.setAttribute("rotate-y",num(d.owner,"rotate-y")+dx*.7);
+      d.owner.setAttribute("rotate-y",num(d.owner,"rotate-y")-dx*.7);
       d.owner.setAttribute("rotate-x",num(d.owner,"rotate-x")-dy*.7);
       this.render();
     });
@@ -154,7 +154,7 @@ class S3DVG extends HTMLElement {
     this.querySelectorAll("polygon").forEach(node=>{
       const raw=(node.getAttribute("points")||"").trim().split(/\s+/).map(s=>s.split(",").map(Number));
       const pts=raw.filter(p=>p.length>=3&&p.every(Number.isFinite)).map(([x,y,z])=>({x,y,z}));
-      pushFace(pts,node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("draggable"));
+      pushFace(pts,node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("pivotable"));
     });
     this.querySelectorAll("cube").forEach(node=>{
       const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
@@ -162,7 +162,7 @@ class S3DVG extends HTMLElement {
       const v=[[-w,-h,-d],[w,-h,-d],[w,h,-d],[-w,h,-d],[-w,-h,d],[w,-h,d],[w,h,d],[-w,h,d]]
         .map(([a,b,c])=>({x:x+a,y:y+b,z:z+c}));
       const faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]];
-      faces.forEach(f=>pushFace(f.map(i=>v[i]),node.getAttribute("fill")||"#3b82f6",node.getAttribute("stroke")||"#172554",num(node,"opacity",1),node.closest("draggable")));
+      faces.forEach(f=>pushFace(f.map(i=>v[i]),node.getAttribute("fill")||"#3b82f6",node.getAttribute("stroke")||"#172554",num(node,"opacity",1),node.closest("pivotable")));
     });
     this.querySelectorAll("sphere").forEach(node=>{
       const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
@@ -173,7 +173,7 @@ class S3DVG extends HTMLElement {
       for(let j=0;j<rings;j++) for(let i=0;i<segments;i++){
         const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments;
         const v0=j*Math.PI/rings,v1=(j+1)*Math.PI/rings;
-        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity,node.closest("draggable"));
+        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity,node.closest("pivotable"));
       }
     });
     this.querySelectorAll("cylinder").forEach(node=>{
@@ -188,10 +188,10 @@ class S3DVG extends HTMLElement {
       }
       for(let i=0;i<segments;i++){
         const next=(i+1)%segments;
-        pushFace([bottom[i],bottom[next],top[next],top[i]],fill,stroke,opacity,node.closest("draggable"));
+        pushFace([bottom[i],bottom[next],top[next],top[i]],fill,stroke,opacity,node.closest("pivotable"));
       }
-      pushFace([...bottom].reverse(),fill,stroke,opacity,node.closest("draggable"));
-      pushFace(top,fill,stroke,opacity,node.closest("draggable"));
+      pushFace([...bottom].reverse(),fill,stroke,opacity,node.closest("pivotable"));
+      pushFace(top,fill,stroke,opacity,node.closest("pivotable"));
     });
     return objects;
   }

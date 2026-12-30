@@ -599,7 +599,9 @@ class S3DVG extends HTMLElement {
       for(let j=0;j<rings;j++) for(let i=0;i<segments;i++){
         const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments;
         const v0=j*Math.PI/rings,v1=(j+1)*Math.PI/rings;
-        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity,node.closest("pivotable"),node);
+        // Keep sphere triangle winding outward. Inward normals made most
+        // visible patches look like backfaces, hiding their textures in wireframe.
+        pushFace([point(u0,v0),point(u1,v0),point(u1,v1),point(u0,v1)],fill,stroke,opacity,node.closest("pivotable"),node);
       }
     });
     this.querySelectorAll("cylinder, cone").forEach(node=>{

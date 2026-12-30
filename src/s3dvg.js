@@ -514,17 +514,18 @@ class S3DVG extends HTMLElement {
           // coordinates can fall on an SVG pattern's outer edge.
           v:clamp(Math.acos(clamp((p.y-sy)/radius,-1,1))/Math.PI,.0001,.9999)
         }));
-      } else if(texture&&shapeType==="mesh"){
-        // Project each mesh face onto its dominant local plane. Bounds come
-        // from the complete source mesh, so UVs remain fixed as the camera moves.
-        const meshVertices=parseTriples(source.getAttribute("vertices")||"").map(([x,y,z])=>({x,y,z}));
+      } else if(texture&&(shapeType==="mesh"||shapeType==="cube")){
+        // Map each planar face in object space. Mesh UVs use the complete
+        // vertex bounds on that face's dominant plane, so adjacent faces
+        // sample a consistent portion of the source image. Cube faces use
+        // their own bounds so each side receives a full image.
         const axis=Math.abs(localNormal.z)>=Math.abs(localNormal.x)&&Math.abs(localNormal.z)>=Math.abs(localNormal.y)
           ?["x","y"]
           :Math.abs(localNormal.x)>=Math.abs(localNormal.y)?["z","y"]:["x","z"];
-        // Fit the complete image to each face's own object-space bounds.
-        // Using the entire mesh bounds made small/slanted faces receive only
-        // a narrow strip of the image.
-        const values=vertices.map(p=>[p[axis[0]],p[axis[1]]]);
+        const meshVertices=shapeType==="mesh"
+          ?parseTriples(source.getAttribute("vertices")||"").map(([x,y,z])=>({x,y,z}))
+          :vertices;
+        const values=meshVertices.map(p=>[p[axis[0]],p[axis[1]]]);
         const minA=Math.min(...values.map(p=>p[0])),maxA=Math.max(...values.map(p=>p[0]));
         const minB=Math.min(...values.map(p=>p[1])),maxB=Math.max(...values.map(p=>p[1]));
         const rangeA=Math.max(1e-8,maxA-minA),rangeB=Math.max(1e-8,maxB-minB);
@@ -947,7 +948,7 @@ class S3DVG extends HTMLElement {
       }
       const polygon=el("polygon",attrs);
       output.append(polygon);
-      if(item.texture?.src&&["sphere","mesh"].includes(item.texture.shapeType)&&item.texture.uv?.length===item.vertices.length){
+      if(item.texture?.src&&["sphere","mesh","cube"].includes(item.texture.shapeType)&&item.texture.uv?.length===item.vertices.length){
         let preload=this._imagePreloads.get(item.texture.src);
         if(!preload){
           preload=new Image();preload.decoding="async";this._imagePreloads.set(item.texture.src,preload);

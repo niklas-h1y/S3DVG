@@ -716,30 +716,38 @@ class S3DVG extends HTMLElement {
         const uSteps=Math.round(clamp(stepValues[0],2,240));
         const vSteps=Math.round(clamp(stepValues[1],2,120));
         const expressions=["x","y","z"].map(axis=>node.getAttribute(axis)||"0");
-        let evaluators;
-        try{
-          evaluators=expressions.map(expression=>new Function("u","v","Math",'"use strict"; return ('+expression+');'));
-        }catch(error){
-          this._diag("error","Invalid s3d-math parametric expression",{expressions,error:String(error)});
-          return;
-        }
-        const grid=[];
-        try{
-          for(let i=0;i<=uSteps;i++){
-            const u=uRange[0]+(uRange[1]-uRange[0])*i/uSteps;
-            const row=[];
-            for(let j=0;j<=vSteps;j++){
-              const v=vRange[0]+(vRange[1]-vRange[0])*j/vSteps;
-              const values=evaluators.map(evaluate=>Number(evaluate(u,v,Math)));
-              if(!values.every(Number.isFinite))throw new Error("Expression returned a non-finite coordinate");
-              row.push({x:values[0],y:values[1],z:values[2]});
-            }
-            grid.push(row);
+        const signature=JSON.stringify(["parametric",expressions,uRange,vRange,uSteps,vSteps]);
+        this._mathGeometryCache??=new WeakMap();
+        let cached=this._mathGeometryCache.get(node);
+        if(!cached||cached.signature!==signature){
+          let evaluators;
+          try{
+            evaluators=expressions.map(expression=>new Function("u","v","Math",'"use strict"; return ('+expression+');'));
+          }catch(error){
+            this._diag("error","Invalid s3d-math parametric expression",{expressions,error:String(error)});
+            return;
           }
-        }catch(error){
-          this._diag("error","s3d-math parametric evaluation failed",{expressions,error:String(error)});
-          return;
+          const grid=[];
+          try{
+            for(let i=0;i<=uSteps;i++){
+              const u=uRange[0]+(uRange[1]-uRange[0])*i/uSteps;
+              const row=[];
+              for(let j=0;j<=vSteps;j++){
+                const v=vRange[0]+(vRange[1]-vRange[0])*j/vSteps;
+                const values=evaluators.map(evaluate=>Number(evaluate(u,v,Math)));
+                if(!values.every(Number.isFinite))throw new Error("Expression returned a non-finite coordinate");
+                row.push({x:values[0],y:values[1],z:values[2]});
+              }
+              grid.push(row);
+            }
+          }catch(error){
+            this._diag("error","s3d-math parametric evaluation failed",{expressions,error:String(error)});
+            return;
+          }
+          cached={signature,grid};
+          this._mathGeometryCache.set(node,cached);
         }
+        const grid=cached.grid;
         const fill=node.getAttribute("fill")||"#8b5cf6";
         const stroke=node.getAttribute("stroke")||"none";
         const opacity=num(node,"opacity",1);
@@ -761,25 +769,33 @@ class S3DVG extends HTMLElement {
       }
       const steps=Math.round(clamp(num(node,"steps",100),2,5000));
       const expressions=["x","y","z"].map(axis=>node.getAttribute(axis)||"0");
-      let evaluators;
-      try{
-        evaluators=expressions.map(expression=>new Function("t","Math",'"use strict"; return ('+expression+');'));
-      }catch(error){
-        this._diag("error","Invalid s3d-math expression",{expressions,error:String(error)});
-        return;
-      }
-      const points=[];
-      try{
-        for(let i=0;i<=steps;i++){
-          const t=range[0]+(range[1]-range[0])*i/steps;
-          const values=evaluators.map(evaluate=>Number(evaluate(t,Math)));
-          if(!values.every(Number.isFinite))throw new Error("Expression returned a non-finite coordinate");
-          points.push({x:values[0],y:values[1],z:values[2]});
+      const signature=JSON.stringify(["curve",expressions,range,steps]);
+      this._mathGeometryCache??=new WeakMap();
+      let cached=this._mathGeometryCache.get(node);
+      if(!cached||cached.signature!==signature){
+        let evaluators;
+        try{
+          evaluators=expressions.map(expression=>new Function("t","Math",'"use strict"; return ('+expression+');'));
+        }catch(error){
+          this._diag("error","Invalid s3d-math expression",{expressions,error:String(error)});
+          return;
         }
-      }catch(error){
-        this._diag("error","s3d-math evaluation failed",{expressions,error:String(error)});
-        return;
+        const points=[];
+        try{
+          for(let i=0;i<=steps;i++){
+            const t=range[0]+(range[1]-range[0])*i/steps;
+            const values=evaluators.map(evaluate=>Number(evaluate(t,Math)));
+            if(!values.every(Number.isFinite))throw new Error("Expression returned a non-finite coordinate");
+            points.push({x:values[0],y:values[1],z:values[2]});
+          }
+        }catch(error){
+          this._diag("error","s3d-math evaluation failed",{expressions,error:String(error)});
+          return;
+        }
+        cached={signature,points};
+        this._mathGeometryCache.set(node,cached);
       }
+      const points=cached.points;
       const chain=[];
       for(let parent=node;parent&&parent!==this;parent=parent.parentElement)if(parent.matches("pivotable, group"))chain.unshift(parent);
       const world=points.map(point=>{

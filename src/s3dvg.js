@@ -234,6 +234,20 @@ class S3DVG extends HTMLElement {
       this.render();
       e.preventDefault();
     },{passive:false});
+    this.svg.addEventListener("keydown",e=>{
+      const owner=this.querySelector('pivotable[enabled="true"]');
+      const step=5;
+      if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","+","=","-","_"].includes(e.key)){
+        if(e.key==="ArrowLeft")owner?.setAttribute("rotate-y",num(owner,"rotate-y")-step);
+        else if(e.key==="ArrowRight")owner?.setAttribute("rotate-y",num(owner,"rotate-y")+step);
+        else if(e.key==="ArrowUp")owner?.setAttribute("rotate-x",num(owner,"rotate-x")-step);
+        else if(e.key==="ArrowDown")owner?.setAttribute("rotate-x",num(owner,"rotate-x")+step);
+        else if(e.key==="+"||e.key==="=")this.camera.z=clamp(this.camera.z*.9,100,2400);
+        else this.camera.z=clamp(this.camera.z*1.1,100,2400);
+        this.render();
+        e.preventDefault();
+      }
+    });
   }
   _startAnimations() {
     if(this._animationFrame)return;

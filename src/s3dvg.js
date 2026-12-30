@@ -387,22 +387,52 @@ class S3DVG extends HTMLElement {
         pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity,node.closest("pivotable"),node);
       }
     });
-    this.querySelectorAll("cylinder").forEach(node=>{
+    this.querySelectorAll("cylinder, cone").forEach(node=>{
       const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
-      const r=num(node,"radius",35),h=num(node,"height",100),segments=Math.round(clamp(num(node,"segments",20),6,64));
+      const h=num(node,"height",100),segments=Math.round(clamp(num(node,"segments",20),6,96));
+      const radius=num(node,"radius",35);
+      const bottomRadius=Math.max(0,num(node,"bottom-radius",node.tagName.toLowerCase()==="cone"?radius:radius));
+      const topRadius=Math.max(0,num(node,"top-radius",node.tagName.toLowerCase()==="cone"?0:radius));
       const fill=node.getAttribute("fill")||"#14b8a6",stroke=node.getAttribute("stroke")||"none",opacity=num(node,"opacity",1);
       const bottom=[],top=[];
       for(let i=0;i<segments;i++){
         const a=i*2*Math.PI/segments;
-        bottom.push({x:x+r*Math.cos(a),y:y+h/2,z:z+r*Math.sin(a)});
-        top.push({x:x+r*Math.cos(a),y:y-h/2,z:z+r*Math.sin(a)});
+        bottom.push({x:x+bottomRadius*Math.cos(a),y:y+h/2,z:z+bottomRadius*Math.sin(a)});
+        top.push({x:x+topRadius*Math.cos(a),y:y-h/2,z:z+topRadius*Math.sin(a)});
       }
       for(let i=0;i<segments;i++){
         const next=(i+1)%segments;
-        pushFace([bottom[i],bottom[next],top[next],top[i]],fill,stroke,opacity,node.closest("pivotable"),node);
+        const face=topRadius===0?[bottom[i],bottom[next],top[i]]:[bottom[i],bottom[next],top[next],top[i]];
+        pushFace(face,fill,stroke,opacity,node.closest("pivotable"),node);
       }
-      pushFace([...bottom].reverse(),fill,stroke,opacity,node.closest("pivotable"),node);
-      pushFace(top,fill,stroke,opacity,node.closest("pivotable"),node);
+      if(bottomRadius>0)pushFace([...bottom].reverse(),fill,stroke,opacity,node.closest("pivotable"),node);
+      if(topRadius>0)pushFace(top,fill,stroke,opacity,node.closest("pivotable"),node);
+    });
+    this.querySelectorAll("torus").forEach(node=>{
+      const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
+      const major=Math.max(0,num(node,"major-radius",70)),minor=Math.max(0,num(node,"minor-radius",22));
+      const segments=Math.round(clamp(num(node,"segments",36),8,96));
+      const tubeSegments=Math.round(clamp(num(node,"tube-segments",12),4,48));
+      const fill=node.getAttribute("fill")||"#f59e0b",stroke=node.getAttribute("stroke")||"none",opacity=num(node,"opacity",1);
+      const point=(u,v)=>({x:x+(major+minor*Math.cos(v))*Math.cos(u),y:y+minor*Math.sin(v),z:z+(major+minor*Math.cos(v))*Math.sin(u)});
+      for(let i=0;i<segments;i++)for(let j=0;j<tubeSegments;j++){
+        const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments;
+        const v0=j*2*Math.PI/tubeSegments,v1=(j+1)*2*Math.PI/tubeSegments;
+        pushFace([point(u0,v0),point(u1,v0),point(u1,v1),point(u0,v1)],fill,stroke,opacity,node.closest("pivotable"),node);
+      }
+    });
+    this.querySelectorAll("ground").forEach(node=>{
+      const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
+      const width=Math.max(1,num(node,"width",400)),depth=Math.max(1,num(node,"depth",400));
+      const divisions=Math.round(clamp(num(node,"divisions",10),1,40));
+      const fill=node.getAttribute("fill")||"#334155",stroke=node.getAttribute("stroke")||"#64748b",opacity=num(node,"opacity",1);
+      for(let ix=0;ix<divisions;ix++)for(let iz=0;iz<divisions;iz++){
+        const x0=x-width/2+width*ix/divisions,x1=x-width/2+width*(ix+1)/divisions;
+        const z0=z-depth/2+depth*iz/divisions,z1=z-depth/2+depth*(iz+1)/divisions;
+        // Winding faces toward the default camera after the scene's initial X tilt.
+        const quad=[{x:x0,y,z:z0},{x:x1,y,z:z0},{x:x1,y,z:z1},{x:x0,y,z:z1}];
+        pushFace(quad,fill,stroke,opacity,node.closest("pivotable"),node);
+      }
     });
     this.querySelectorAll("extrude").forEach(node=>{
       const shape=node.querySelector("shape");

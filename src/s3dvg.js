@@ -478,6 +478,7 @@ class S3DVG extends HTMLElement {
       .filter(([target])=>target!==""));
     const textureShapeIds=new WeakMap();
     const textureNodeBySource=new WeakMap();
+    const faceContextBySource=new WeakMap();
     const meshTextureBounds=new WeakMap();
     const imageIndexByNode=new WeakMap(imageNodes.map((node,index)=>[node,index]));
     let nextTextureShapeId=0;
@@ -569,15 +570,25 @@ class S3DVG extends HTMLElement {
           {u:0,v:1}
         ];
       }
-      if(owner) {
-        // Apply nested group/pivotable transforms from the outermost parent inward.
+      let faceContext=source?faceContextBySource.get(source):null;
+      if(!faceContext){
         const chain=[];
         for(let parent=source||owner;parent && parent!==this;parent=parent.parentElement) {
           if(parent.matches("pivotable, group") || (parent===source && parent.querySelector(":scope > animate")))chain.unshift(parent);
         }
+        faceContext={
+          chain,
+          culling:source?.closest("culling")||this.querySelector(":scope > culling"),
+          wireframe:source?.closest("wireframe")||this.querySelector(":scope > wireframe"),
+          material:source?.closest("material")||this.querySelector(":scope > material")
+        };
+        if(source)faceContextBySource.set(source,faceContext);
+      }
+      if(owner) {
+        // Apply the source's pre-resolved transform chain outermost-first.
         vertices=vertices.map(vertex=>{
           let p={...vertex};
-          for(const node of chain) {
+          for(const node of faceContext.chain) {
             const isPivot=node.tagName.toLowerCase()==="pivotable" || (node===source && !!node.querySelector(":scope > animate"));
             let rx,ry,rz,tx,ty,tz;
             if(isPivot) {
@@ -600,11 +611,11 @@ class S3DVG extends HTMLElement {
       const center=world.reduce((a,p)=>({x:a.x+p.x/vertices.length,y:a.y+p.y/vertices.length,z:a.z+p.z/vertices.length}),{x:0,y:0,z:0});
       const toCamera=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
       const facing=n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z;
-      const culling=source?.closest("culling")||this.querySelector(":scope > culling");
+      const culling=faceContext.culling;
       const cullingEnabled=culling ? culling.getAttribute("enabled")!=="false" : true;
-      const wireframe=source?.closest("wireframe")||this.querySelector(":scope > wireframe");
+      const wireframe=faceContext.wireframe;
       if(cullingEnabled&&facing<=0&&!wireframe){debugStats.culled++;return;}
-      const material=source?.closest("material")||this.querySelector(":scope > material");
+      const material=faceContext.material;
       const shading=material?.getAttribute("shading")||"flat";
       const backFill=material?.getAttribute("back-fill");
       if(facing<0&&backFill)fill=backFill;

@@ -210,8 +210,8 @@ class S3DVG extends HTMLElement {
         const next=(i+1)%segments;
         pushFace([bottom[i],bottom[next],top[next],top[i]],fill,stroke,opacity,node.closest("pivotable"),node);
       }
-      pushFace([...bottom].reverse(),fill,stroke,opacity,node.closest("pivotable"));
-      pushFace(top,fill,stroke,opacity,node.closest("pivotable"));
+      pushFace([...bottom].reverse(),fill,stroke,opacity,node.closest("pivotable"),node);
+      pushFace(top,fill,stroke,opacity,node.closest("pivotable"),node);
     });
     return objects;
   }

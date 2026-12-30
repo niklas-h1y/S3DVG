@@ -970,7 +970,7 @@ class S3DVG extends HTMLElement {
             const e=dst[0].x-a*src[0].x-c*src[0].y,f=dst[0].y-b*src[0].x-d*src[0].y;
             const clipId=`s3dvg-texture-clip-${textureIndex++}`;
             const clip=el("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});
-            clip.append(el("polygon",{points:indices.map(index=>`${pts[index].x.toFixed(2)},${pts[index].y.toFixed(2)}`).join(" ")}));
+            clip.append(el("polygon",{points:src.map(p=>`${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(" ")}));
             defs.append(clip);
             const image=el("image",{x:0,y:0,width:iw,height:ih,opacity:item.texture.opacity,preserveAspectRatio:"none",transform:`matrix(${a} ${b} ${c} ${d} ${e} ${f})`,"clip-path":`url(#${clipId})`});
             image.setAttribute("href",item.texture.src);image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",item.texture.src);

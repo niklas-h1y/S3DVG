@@ -14,9 +14,13 @@ button:active{background:#334155}.stats{margin-left:auto;color:#a7f3d0;font-vari
 s3d-vg{display:block;width:100%;border:1px solid #334155;border-radius:12px;overflow:hidden}
 .help{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0;color:#cbd5e1}
 kbd{background:#1e293b;border:1px solid #475569;border-radius:4px;padding:1px 5px}
-.mobile{display:none;gap:8px;align-items:center;justify-content:center;margin-top:12px}
-.mobile button{min-width:54px;min-height:48px;touch-action:none}
-@media(max-width:700px){main{padding:8px}.stats{width:100%;margin-left:0}.mobile{display:flex}}
+.mobile{display:none;grid-template-columns:1fr 1fr;gap:12px;align-items:center;margin-top:12px;user-select:none;-webkit-user-select:none}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(48px,64px));grid-template-rows:repeat(2,50px);gap:6px;justify-content:center}
+.pad button,.actions button{min-height:48px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad [data-key="w"]{grid-column:2;grid-row:1}.pad [data-key="a"]{grid-column:1;grid-row:2}.pad [data-key="s"]{grid-column:2;grid-row:2}.pad [data-key="d"]{grid-column:3;grid-row:2}
+.actions{display:grid;grid-template-columns:repeat(2,minmax(70px,1fr));gap:6px}.actions button{font-weight:600}
+#game{touch-action:none;overscroll-behavior:contain}
+@media(max-width:700px){main{padding:8px}.stats{width:100%;margin-left:0}.mobile{display:grid}.toolbar button,.toolbar select{min-height:42px}.help{font-size:12px}}
 </style>
 <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@71957851f1cc942df50796a2babf465bac2b0b46/src/s3dvg.js"></script>
 </head>
@@ -53,9 +57,21 @@ kbd{background:#1e293b;border:1px solid #475569;border-radius:4px;padding:1px 5p
 <span><kbd>Click</kbd> break targeted block</span>
 <span><kbd>Shift</kbd> move faster</span>
 </div>
-<div class="mobile">
-<button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button><button id="jump">Jump</button>
+<div class="mobile" aria-label="Touch controls">
+  <div class="pad" aria-label="Movement pad">
+    <button data-key="w" aria-label="Move forward">▲</button>
+    <button data-key="a" aria-label="Move left">◀</button>
+    <button data-key="s" aria-label="Move backward">▼</button>
+    <button data-key="d" aria-label="Move right">▶</button>
+  </div>
+  <div class="actions">
+    <button id="jump">Jump</button>
+    <button id="mobileBreak">Break</button>
+    <button id="mobilePlace">Place</button>
+    <button id="mobileSprint" aria-pressed="false">Sprint</button>
+  </div>
 </div>
+<p class="mobile-hint" style="display:none;text-align:center;margin:8px 0 0;color:#aab8cf">Drag on the 3D world to look around.</p>
 </main>
 <script>
 (()=>{
@@ -221,13 +237,19 @@ scene.addEventListener("pointerup",()=>drag=null);scene.addEventListener("pointe
 scene.addEventListener("click",()=>{if(!wasDragged)breakTarget();wasDragged=false;});
 window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();keys.add(k);if(k==="e")placeTarget();if(k==="q")breakTarget();});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
-window.addEventListener("blur",()=>keys.clear());
+window.addEventListener("blur",()=>{keys.clear();document.getElementById("mobileSprint").setAttribute("aria-pressed","false");});
 document.querySelectorAll("[data-key]").forEach(button=>{
- const k=button.dataset.key;button.addEventListener("pointerdown",e=>{e.preventDefault();keys.add(k);});
- for(const type of ["pointerup","pointerleave","pointercancel"])button.addEventListener(type,()=>keys.delete(k));
+ const k=button.dataset.key;button.addEventListener("pointerdown",e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);keys.add(k);});
+ for(const type of ["pointerup","pointercancel"])button.addEventListener(type,()=>keys.delete(k));
 });
-document.getElementById("jump").addEventListener("pointerdown",()=>keys.add(" "));
-for(const type of ["pointerup","pointerleave","pointercancel"])document.getElementById("jump").addEventListener(type,()=>keys.delete(" "));
+const jumpButton=document.getElementById("jump");
+jumpButton.addEventListener("pointerdown",e=>{e.preventDefault();jumpButton.setPointerCapture?.(e.pointerId);keys.add(" ");});
+for(const type of ["pointerup","pointercancel"])jumpButton.addEventListener(type,()=>keys.delete(" "));
+const sprintButton=document.getElementById("mobileSprint");
+sprintButton.addEventListener("pointerdown",e=>{e.preventDefault();sprintButton.setPointerCapture?.(e.pointerId);keys.add("shift");sprintButton.setAttribute("aria-pressed","true");});
+for(const type of ["pointerup","pointercancel"])sprintButton.addEventListener(type,()=>{keys.delete("shift");sprintButton.setAttribute("aria-pressed","false");});
+document.getElementById("mobileBreak").addEventListener("click",breakTarget);
+document.getElementById("mobilePlace").addEventListener("click",placeTarget);
 document.getElementById("break").addEventListener("click",breakTarget);
 document.getElementById("place").addEventListener("click",placeTarget);
 document.getElementById("reset").addEventListener("click",buildWorld);

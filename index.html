@@ -71,13 +71,13 @@
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
+        <div class="code-wrap"><pre><code>&lt;s3d-vg width="640" height="360"&gt;
   &lt;light type="ambient" intensity=".3"&gt;&lt;/light&gt;
   &lt;light type="directional" x="-1" y="-1" z="1" intensity=".9"&gt;&lt;/light&gt;
   &lt;pivotable enabled="true"&gt;
   &lt;cube x="0" y="0" z="0" width="150" height="150" depth="150" fill="#3b82f6"&gt;&lt;/cube&gt;
 &lt;/pivotable&gt;
-&lt;/s3dvg&gt;</code></pre></div>
+&lt;/s3d-vg&gt;</code></pre></div>
         <div class="card-foot"><span class="availability">Drag to rotate · set rotate-x/y/z in degrees</span><button type="button" class="copy">Copy markup</button></div>
       </article>
 
@@ -94,13 +94,13 @@
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
+        <div class="code-wrap"><pre><code>&lt;s3d-vg width="640" height="360"&gt;
   &lt;light type="ambient" intensity=".35"&gt;&lt;/light&gt;
   &lt;light type="directional" x="-1" y="-1" z="1" intensity=".85"&gt;&lt;/light&gt;
   &lt;pivotable enabled="true"&gt;
   &lt;sphere x="0" y="0" z="0" radius="105" segments="24" fill="#a78bfa"&gt;&lt;/sphere&gt;
 &lt;/pivotable&gt;
-&lt;/s3dvg&gt;</code></pre></div>
+&lt;/s3d-vg&gt;</code></pre></div>
         <div class="card-foot"><span class="availability">Drag to rotate · set rotate-x/y/z in degrees</span><button type="button" class="copy">Copy markup</button></div>
       </article>
 
@@ -117,13 +117,13 @@
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
+        <div class="code-wrap"><pre><code>&lt;s3d-vg width="640" height="360"&gt;
   &lt;light type="ambient" intensity=".3"&gt;&lt;/light&gt;
   &lt;light type="directional" x="-1" y="-1" z="1" intensity=".9"&gt;&lt;/light&gt;
   &lt;pivotable enabled="true"&gt;
   &lt;cylinder x="0" y="0" z="0" radius="65" height="180" segments="32" fill="#2dd4bf"&gt;&lt;/cylinder&gt;
 &lt;/pivotable&gt;
-&lt;/s3dvg&gt;</code></pre></div>
+&lt;/s3d-vg&gt;</code></pre></div>
         <div class="card-foot"><span class="availability">Drag to rotate · set rotate-x/y/z in degrees</span><button type="button" class="copy">Copy markup</button></div>
       </article>
 
@@ -139,12 +139,12 @@
           <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
         </div>
         <div class="code-label">Copyable markup</div>
-        <div class="code-wrap"><pre><code>&lt;s3dvg width="640" height="360"&gt;
+        <div class="code-wrap"><pre><code>&lt;s3d-vg width="640" height="360"&gt;
   &lt;light type="ambient" intensity=".4"&gt;&lt;/light&gt;
   &lt;pivotable enabled="true"&gt;
   &lt;polygon fill="#fb923c" stroke="#ffedd5" points="-100,-70,0 100,-70,0 0,100,0"&gt;&lt;/polygon&gt;
 &lt;/pivotable&gt;
-&lt;/s3dvg&gt;</code></pre></div>
+&lt;/s3d-vg&gt;</code></pre></div>
         <div class="card-foot"><span class="availability">Drag to rotate · set rotate-x/y/z in degrees</span><button type="button" class="copy">Copy markup</button></div>
       </article>
     </div>
@@ -153,17 +153,36 @@
   <section aria-labelledby="planned-title">
     <div class="section-head"><div><h2 id="planned-title">Coming later</h2><p>These are API direction sketches. They are not implemented, so there are no live previews yet.</p></div></div>
     <div class="grid">
-      <article class="card planned-card">
-        <div class="card-top"><h3>05 · Transforms & groups</h3><span class="tag planned">Planned</span></div>
-        <p class="desc">Nested objects with local transforms.</p>
-        <div class="concept-preview"><div><strong>Preview not implemented</strong>Group transforms are still on the roadmap.</div></div>
-        <div class="code-wrap"><pre><code>&lt;group translate="0 0 0" rotate="0 35 0"&gt;
-  &lt;cube width="100" height="100" depth="100" fill="#60a5fa"&gt;&lt;/cube&gt;
-  &lt;group translate="140 0 0"&gt;
-    &lt;sphere radius="45" fill="#c084fc"&gt;&lt;/sphere&gt;
-  &lt;/group&gt;
-&lt;/group&gt;</code></pre></div>
-        <div class="card-foot"><span class="availability">Concept only · not functional yet</span><button type="button" class="copy">Copy concept</button></div>
+      <article class="card">
+        <div class="card-top"><h3>05 · Transforms & groups</h3><span class="tag working">Live</span></div>
+        <p class="desc">Nest primitives and apply local translation and rotation to a group.</p>
+        <div class="preview">
+          <s3d-vg width="640" height="360" background="#0b1423">
+            <light type="ambient" intensity=".32"></light>
+            <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
+            <pivotable enabled="true" rotate-y="20">
+              <group translate="0 0 0" rotate="0 25 0">
+                <cube x="-65" y="0" z="0" width="90" height="90" depth="90" fill="#60a5fa"></cube>
+                <group translate="100 0 0" rotate="0 0 20">
+                  <sphere radius="43" segments="18" fill="#c084fc"></sphere>
+                </group>
+              </group>
+            </pivotable>
+          </s3d-vg>
+          <div class="preview-note">Live preview · drag to rotate the complete group</div>
+          <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
+        </div>
+        <div class="code-wrap"><pre><code>&lt;s3d-vg width="640" height="360"&gt;
+  &lt;pivotable enabled="true"&gt;
+    &lt;group translate="0 0 0" rotate="0 25 0"&gt;
+      &lt;cube x="-65" width="90" height="90" depth="90" fill="#60a5fa"&gt;&lt;/cube&gt;
+      &lt;group translate="100 0 0" rotate="0 0 20"&gt;
+        &lt;sphere radius="43" segments="18" fill="#c084fc"&gt;&lt;/sphere&gt;
+      &lt;/group&gt;
+    &lt;/group&gt;
+  &lt;/pivotable&gt;
+&lt;/s3d-vg&gt;</code></pre></div>
+        <div class="card-foot"><span class="availability">Nested translate / rotate · drag the group</span><button type="button" class="copy">Copy markup</button></div>
       </article>
       <article class="card planned-card">
         <div class="card-top"><h3>06 · Extruded shape</h3><span class="tag planned">Planned</span></div>

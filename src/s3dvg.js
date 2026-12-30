@@ -657,9 +657,15 @@ class S3DVG extends HTMLElement {
       for(let j=0;j<rings;j++) for(let i=0;i<segments;i++){
         const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments;
         const v0=j*Math.PI/rings,v1=(j+1)*Math.PI/rings;
-        // Keep sphere triangle winding outward. Inward normals made most
-        // visible patches look like backfaces, hiding their textures in wireframe.
-        pushFace([point(u0,v0),point(u1,v0),point(u1,v1),point(u0,v1)],fill,stroke,opacity,node.closest("pivotable"),node);
+        const a=point(u0,v0),b=point(u1,v0),c=point(u1,v1),d=point(u0,v1);
+        // Use non-degenerate cap triangles. A quad at either pole contains
+        // duplicate vertices, which produced a zero normal and culled cap.
+        if(j===0) pushFace([a,c,d],fill,stroke,opacity,node.closest("pivotable"),node);
+        else if(j===rings-1) pushFace([a,b,c],fill,stroke,opacity,node.closest("pivotable"),node);
+        else {
+          pushFace([a,b,c],fill,stroke,opacity,node.closest("pivotable"),node);
+          pushFace([a,c,d],fill,stroke,opacity,node.closest("pivotable"),node);
+        }
       }
     });
     this.querySelectorAll("cylinder, cone").forEach(node=>{
@@ -962,12 +968,13 @@ class S3DVG extends HTMLElement {
             const sx1=dst[1].x-dst[0].x,sy1=dst[1].y-dst[0].y,sx2=dst[2].x-dst[0].x,sy2=dst[2].y-dst[0].y;
             const a=(sx1*dy2-sx2*dy1)/det,c=(dx1*sx2-dx2*sx1)/det,b=(sy1*dy2-sy2*dy1)/det,d=(dx1*sy2-dx2*sy1)/det;
             const e=dst[0].x-a*src[0].x-c*src[0].y,f=dst[0].y-b*src[0].x-d*src[0].y;
-            const patternId=`s3dvg-sphere-texture-${textureIndex++}`;
-            const pattern=el("pattern",{id:patternId,patternUnits:"userSpaceOnUse",patternContentUnits:"userSpaceOnUse",x:0,y:0,width:iw,height:ih,patternTransform:`matrix(${a} ${b} ${c} ${d} ${e} ${f})`});
-            const image=el("image",{x:0,y:0,width:iw,height:ih,opacity:item.texture.opacity,preserveAspectRatio:"none"});
+            const clipId=`s3dvg-texture-clip-${textureIndex++}`;
+            const clip=el("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});
+            clip.append(el("polygon",{points:indices.map(index=>`${pts[index].x.toFixed(2)},${pts[index].y.toFixed(2)}`).join(" ")}));
+            defs.append(clip);
+            const image=el("image",{x:0,y:0,width:iw,height:ih,opacity:item.texture.opacity,preserveAspectRatio:"none",transform:`matrix(${a} ${b} ${c} ${d} ${e} ${f})`,"clip-path":`url(#${clipId})`});
             image.setAttribute("href",item.texture.src);image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",item.texture.src);
-            pattern.append(image);defs.append(pattern);
-            output.append(el("polygon",{points:indices.map(index=>`${pts[index].x.toFixed(2)},${pts[index].y.toFixed(2)}`).join(" "),fill:`url(#${patternId})`,stroke:"none",opacity:item.opacity}));
+            output.append(image);
           }
         }
         continue;

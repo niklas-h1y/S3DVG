@@ -53,9 +53,14 @@ class S3DVG extends HTMLElement {
     this._frame=0;
   }
   connectedCallback() {
-    this._build();
-    this._bindDragging();
-    this.render();
+    // HTML parsers can connect a custom element before its child markup is parsed.
+    // Defer the first scene read so all declarative primitives are present.
+    queueMicrotask(() => {
+      if(!this.isConnected)return;
+      this._build();
+      this._bindDragging();
+      this.render();
+    });
   }
   attributeChangedCallback() { if(this.isConnected){this._build();this.render();} }
   _build() {

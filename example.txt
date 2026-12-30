@@ -13,14 +13,14 @@
     s3d-vg { display: block; width: 100%; margin-top: 20px; }
     code { color: #93c5fd; }
   </style>
-  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@803fac9bf0346091f652f99137f113c6b3077b40/src/s3dvg.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@595b9d8267f4fe548a1e14d97c800e742bd7257b/src/s3dvg.js"></script>
 </head>
 <body>
 <main>
   <h1>S3DVG — live example</h1>
-  <p>Drag the scene to rotate it. Use the mouse wheel or pinch to zoom. This performance baseline disables image rendering while keeping the three image declarations in the markup. Compare its frame rate first; image textures can be enabled with image-textures="true". Images can be attached to shapes by ID using <code>&lt;s3d-image target="#shape-id"&gt;</code>.</p>
+  <p>Drag the scene to rotate it. Use the mouse wheel or pinch to zoom. This texture performance test batches each shape-side into a shared SVG pattern to reduce per-face DOM overhead. Images can be attached to shapes by ID using <code>&lt;s3d-image target="#shape-id"&gt;</code>.</p>
 
-  <s3d-vg width="960" height="720" background="#0b1020" image-textures="false">
+  <s3d-vg width="960" height="720" background="#0b1020" image-textures="true">
     <s3d-camera x="0" y="-35" z="650" fov="48" orbit="true" look-at="0 0 0"></s3d-camera>
 
     <defs>

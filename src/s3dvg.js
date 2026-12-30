@@ -6,6 +6,15 @@
 const NS = "http://www.w3.org/2000/svg";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rad = d => d * Math.PI / 180;
+const colorShadeCache = new Map();
+function makeRotator(rx,ry,rz){
+  const cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);
+  return p=>{
+    const y=p.y*cx-p.z*sx,z=p.y*sx+p.z*cx;
+    const x=p.x*cy+z*sy,nz=-p.x*sy+z*cy;
+    return {x:x*cz-y*sz,y:x*sz+y*cz,z:nz};
+  };
+}
 
 function rotate(p, rx, ry, rz) {
   let {x, y, z} = p;
@@ -101,7 +110,9 @@ function parseTriples(value) {
   return triples;
 }
 function colorWithLight(color, intensity) {
-  const value=color||"#8b5cf6",hex=value.replace("#","");
+  const value=color||"#8b5cf6",cacheKey=value+"|"+intensity;
+  if(colorShadeCache.has(cacheKey))return colorShadeCache.get(cacheKey);
+  const hex=value.replace("#","");
   let channels;
   if(/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(hex)){
     const full=hex.length===3?hex.split("").map(x=>x+x).join(""):hex;
@@ -113,7 +124,10 @@ function colorWithLight(color, intensity) {
     channels=[Number(rgb[1]),Number(rgb[2]),Number(rgb[3])];
   }
   const f=v=>Math.round(clamp(v*intensity,0,255));
-  return `rgb(${f(channels[0])},${f(channels[1])},${f(channels[2])})`;
+  const result=`rgb(${f(channels[0])},${f(channels[1])},${f(channels[2])})`;
+  if(colorShadeCache.size>2048)colorShadeCache.clear();
+  colorShadeCache.set(cacheKey,result);
+  return result;
 }
 
 class S3DVG extends HTMLElement {
@@ -130,6 +144,8 @@ class S3DVG extends HTMLElement {
     this._observer=null;
     this._renderFrame=0;
     this._imagePreloads=new Map();
+    this._geometryCache=new WeakMap();
+    this._nodePools={polygon:[],polyline:[],text:[]};
   }
   connectedCallback() {
     // Observe only light-DOM source markup; SVG output lives in the shadow root.
@@ -430,6 +446,7 @@ class S3DVG extends HTMLElement {
   }
   _scene() {
     const objects=[];
+    const cachedGeometry=(node,key,build)=>{const old=this._geometryCache.get(node);if(old?.key===key)return old.value;const value=build();this._geometryCache.set(node,{key,value});return value;};
     // Textures activate automatically when declared. Set image-textures="false"
     // to disable them for maximum performance in image-free or heavy scenes.
     // Associations are indexed once per frame, never searched per triangle.
@@ -448,6 +465,7 @@ class S3DVG extends HTMLElement {
       dir:normalize({x:num(l,"x",-1),y:num(l,"y",-1),z:num(l,"z",1)}),
       intensity:num(l,"intensity",.8)
     }));
+    const sourceContextCache=new WeakMap();
     const pushFace=(vertices,fill,stroke,opacity=1,owner=null,source=null)=>{
       if(vertices.length<3)return;
       const localNormal=normalize(cross(sub(vertices[1],vertices[0]),sub(vertices[2],vertices[0])));
@@ -464,32 +482,26 @@ class S3DVG extends HTMLElement {
         ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),groupKey:`${imageNodeIndex}:${textureSide}`,side:textureSide}
         :null;
       if(owner) {
-        // Apply nested group/pivotable transforms from the outermost parent inward.
-        const chain=[];
-        for(let parent=source||owner;parent && parent!==this;parent=parent.parentElement) {
-          if(parent.matches("pivotable, group") || (parent===source && parent.querySelector(":scope > animate")))chain.unshift(parent);
+        const cacheKey=source||owner;
+        let transform=sourceContextCache.get(cacheKey);
+        if(!transform){
+          const chain=[];
+          for(let parent=cacheKey;parent&&parent!==this;parent=parent.parentElement)
+            if(parent.matches("pivotable, group")||(parent===source&&parent.querySelector(":scope > animate")))chain.unshift(parent);
+          const steps=chain.map(node=>{
+            const pivot=node.tagName.toLowerCase()==="pivotable"||(node===source&&!!node.querySelector(":scope > animate"));
+            let t,r;
+            if(pivot){t=[num(node,"x"),num(node,"y"),num(node,"z")];r=[num(node,"rotate-x"),num(node,"rotate-y"),num(node,"rotate-z")].map(rad);}
+            else{t=(node.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);r=(node.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number).map(rad);if(t.length!==3||!t.every(Number.isFinite))t=[0,0,0];if(r.length!==3||!r.every(Number.isFinite))r=[0,0,0];}
+            return {rotate:makeRotator(...r),x:t[0]||0,y:t[1]||0,z:t[2]||0};
+          });
+          transform=p=>{let q={...p};for(const step of steps){q=step.rotate(q);q={x:q.x+step.x,y:q.y+step.y,z:q.z+step.z};}return q;};
+          sourceContextCache.set(cacheKey,transform);
         }
-        vertices=vertices.map(vertex=>{
-          let p={...vertex};
-          for(const node of chain) {
-            const isPivot=node.tagName.toLowerCase()==="pivotable" || (node===source && !!node.querySelector(":scope > animate"));
-            let rx,ry,rz,tx,ty,tz;
-            if(isPivot) {
-              rx=rad(num(node,"rotate-x")); ry=rad(num(node,"rotate-y")); rz=rad(num(node,"rotate-z"));
-              tx=num(node,"x"); ty=num(node,"y"); tz=num(node,"z");
-            } else {
-              const translate=(node.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
-              const rotation=(node.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
-              [tx,ty,tz]=translate.length===3&&translate.every(Number.isFinite)?translate:[0,0,0];
-              [rx,ry,rz]=(rotation.length===3&&rotation.every(Number.isFinite)?rotation:[0,0,0]).map(rad);
-            }
-            p=rotate(p,rx,ry,rz);
-            p={x:p.x+tx,y:p.y+ty,z:p.z+tz};
-          }
-          return p;
-        });
+        vertices=vertices.map(transform);
       }
-      const world=vertices.map(p=>rotate(p,this.rotation.x,this.rotation.y,this.rotation.z));
+      const globalRotate=makeRotator(this.rotation.x,this.rotation.y,this.rotation.z);
+      const world=vertices.map(globalRotate);
       const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));
       const center=world.reduce((a,p)=>({x:a.x+p.x/vertices.length,y:a.y+p.y/vertices.length,z:a.z+p.z/vertices.length}),{x:0,y:0,z:0});
       const toCamera=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
@@ -529,8 +541,12 @@ class S3DVG extends HTMLElement {
       });
     };
     this.querySelectorAll("mesh").forEach(node=>{
-      const vertices=parseTriples(node.getAttribute("vertices")||"").map(([x,y,z])=>({x,y,z}));
-      const faces=(node.getAttribute("faces")||"").trim().split(/[;]+/).map(face=>face.trim().split(/[\s,]+/).map(Number));
+      const vertexText=node.getAttribute("vertices")||"",faceText=node.getAttribute("faces")||"";
+      const geometry=cachedGeometry(node,vertexText+"|"+faceText,()=>({
+        vertices:parseTriples(vertexText).map(([x,y,z])=>({x,y,z})),
+        faces:faceText.trim().split(/[;]+/).map(face=>face.trim().split(/[\s,]+/).map(Number))
+      }));
+      const {vertices,faces}=geometry;
       for(const face of faces){
         if(face.length<3||!face.every(i=>Number.isInteger(i)&&i>=0&&i<vertices.length))continue;
         pushFace(face.map(i=>vertices[i]),node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("pivotable"),node);
@@ -560,7 +576,8 @@ class S3DVG extends HTMLElement {
       objects.push({isLine:true,vertices:world,stroke:node.getAttribute("stroke")||node.getAttribute("fill")||"#ffffff",strokeWidth:num(node,"stroke-width",2),opacity:num(node,"opacity",1),depth:world.reduce((sum,p)=>sum+p.z/world.length,0)});
     });
     this.querySelectorAll("path").forEach(node=>{
-      const raw=parsePathData(node.getAttribute("d")||"");
+      const pathData=node.getAttribute("d")||"";
+      const raw=cachedGeometry(node,pathData,()=>parsePathData(pathData));
       if(raw.length<3)return;
       const z=num(node,"z");
       const pts=raw.map(([x,y])=>({x,y,z}));
@@ -777,6 +794,15 @@ class S3DVG extends HTMLElement {
     const down=normalize(cross(right,forward));
     const projection={c,forward,right,down,focal:(h/2)/Math.tan(rad(c.fov)/2)};
     const output=document.createDocumentFragment();
+    const poolCursor={polygon:0,polyline:0,text:0};
+    const acquire=(tag,attrs)=>{
+      const pool=this._nodePools[tag],index=poolCursor[tag]++;
+      const node=pool[index]||(pool[index]=el(tag));
+      for(const attr of [...node.attributes])node.removeAttribute(attr.name);
+      while(node.firstChild)node.firstChild.remove();
+      for(const [name,value] of Object.entries(attrs))node.setAttribute(name,String(value));
+      return node;
+    };
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
     const textureDefs=el("defs");
     const textureGroups=new Map();
@@ -786,14 +812,14 @@ class S3DVG extends HTMLElement {
       if(item.isLine){
         const pts=item.vertices.map(p=>this._project(p,w,h,projection));
         if(pts.some(p=>!p))continue;
-        const line=el("polyline",{points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"});
+        const line=acquire("polyline",{points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"});
         output.append(line);
         continue;
       }
       if(item.isText){
         const screen=this._project(item.point,w,h,projection);
         if(!screen)continue;
-        const label=el("text",{
+        const label=acquire("text",{
           x:screen.x,y:screen.y,fill:item.fill,"font-size":item.size,
           "text-anchor":item.anchor,"dominant-baseline":"middle","pointer-events":"none"
         });
@@ -816,7 +842,7 @@ class S3DVG extends HTMLElement {
         attrs["data-drag-index"]=index;
         attrs.style="cursor:grab";
       }
-      const polygon=el("polygon",attrs);
+      const polygon=acquire("polygon",attrs);
       output.append(polygon);
       if(item.texture?.src){
         const key=item.texture.groupKey||item.texture.src;

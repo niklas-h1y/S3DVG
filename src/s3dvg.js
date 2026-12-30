@@ -213,6 +213,26 @@ class S3DVG extends HTMLElement {
       pushFace([...bottom].reverse(),fill,stroke,opacity,node.closest("pivotable"),node);
       pushFace(top,fill,stroke,opacity,node.closest("pivotable"),node);
     });
+    this.querySelectorAll("extrude").forEach(node=>{
+      const shape=node.querySelector("shape");
+      if(!shape)return;
+      const raw=(shape.getAttribute("points")||"").trim().split(/\\s+/)
+        .map(pair=>pair.split(",").map(Number))
+        .filter(pair=>pair.length===2&&pair.every(Number.isFinite));
+      if(raw.length<3)return;
+      const x=num(node,"x"),y=num(node,"y"),z=num(node,"z"),depth=Math.max(0,num(node,"depth",40));
+      const half=depth/2,fill=node.getAttribute("fill")||"#34d399";
+      const stroke=node.getAttribute("stroke")||"#064e3b",opacity=num(node,"opacity",1);
+      const front=raw.map(([px,py])=>({x:x+px,y:y+py,z:z+half}));
+      const back=raw.map(([px,py])=>({x:x+px,y:y+py,z:z-half}));
+      const owner=node.closest("pivotable");
+      pushFace(front,fill,stroke,opacity,owner,node);
+      pushFace([...back].reverse(),fill,stroke,opacity,owner,node);
+      for(let i=0;i<raw.length;i++){
+        const next=(i+1)%raw.length;
+        pushFace([back[i],back[next],front[next],front[i]],fill,stroke,opacity,owner,node);
+      }
+    });
     return objects;
   }
   _project(p,w,h) {

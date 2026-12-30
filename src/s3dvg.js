@@ -6,8 +6,10 @@
 const NS = "http://www.w3.org/2000/svg";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rad = d => d * Math.PI / 180;
+const isVector3 = p => !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
 
 function rotate(p, rx, ry, rz) {
+  if(!isVector3(p))return {x:0,y:0,z:0};
   let {x, y, z} = p;
   let c = Math.cos(rx), s = Math.sin(rx);
   [y, z] = [y*c-z*s, y*s+z*c];
@@ -17,9 +19,9 @@ function rotate(p, rx, ry, rz) {
   [x, y] = [x*c-y*s, x*s+y*c];
   return {x, y, z};
 }
-function sub(a,b) { return {x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}; }
-function cross(a,b) { return {x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x}; }
-function normalize(v) { const n=Math.hypot(v.x,v.y,v.z)||1; return {x:v.x/n,y:v.y/n,z:v.z/n}; }
+function sub(a,b) { if(!isVector3(a)||!isVector3(b))return {x:0,y:0,z:0}; return {x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}; }
+function cross(a,b) { if(!isVector3(a)||!isVector3(b))return {x:0,y:0,z:0}; return {x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x}; }
+function normalize(v) { if(!isVector3(v))return {x:0,y:0,z:1}; const n=Math.hypot(v.x,v.y,v.z)||1; return {x:v.x/n,y:v.y/n,z:v.z/n}; }
 function el(name, attrs={}) {
   const node=document.createElementNS(NS,name);
   for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,String(v));
@@ -480,7 +482,7 @@ class S3DVG extends HTMLElement {
       intensity:num(l,"intensity",.8)
     }));
     const pushFace=(vertices,fill,stroke,opacity=1,owner=null,source=null)=>{
-      if(vertices.length<3)return;
+      if(!Array.isArray(vertices)||vertices.length<3||vertices.some(p=>!isVector3(p)))return;
       debugStats.tested++;
       const localNormal=normalize(cross(sub(vertices[1],vertices[0]),sub(vertices[2],vertices[0])));
       const sourceId=source?.getAttribute?.("id")||"";
@@ -805,6 +807,7 @@ class S3DVG extends HTMLElement {
     return objects;
   }
   _project(p,w,h,frame=null) {
+    if(!isVector3(p)||!this.camera)return null;
     const c=this.camera;
     if(!frame){
       const forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.z});

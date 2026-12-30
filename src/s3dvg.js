@@ -95,7 +95,7 @@ class S3DVG extends HTMLElement {
       const scaleX=vb.width/rect.width, scaleY=vb.height/rect.height;
       this.drag={owner,x:e.clientX,y:e.clientY,scaleX,scaleY,pointerId:e.pointerId};
       this.svg.setPointerCapture(e.pointerId);
-      face.style.cursor="grabbing";
+      this.svg.style.cursor="grabbing";
       e.preventDefault();
     });
     this.svg.addEventListener("pointermove",e=>{
@@ -108,7 +108,10 @@ class S3DVG extends HTMLElement {
       d.owner.setAttribute("rotate-x",num(d.owner,"rotate-x")-dy*.7);
       this.render();
     });
-    const end=()=>{this.drag=null;};
+    const end=()=>{
+      this.drag=null;
+      this.svg.style.cursor="";
+    };
     this.svg.addEventListener("pointerup",end);
     this.svg.addEventListener("pointercancel",end);
   }

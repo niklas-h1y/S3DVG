@@ -615,6 +615,58 @@ class S3DVG extends HTMLElement {
     // feed the sampled 3D points through the same projection pipeline as lines.
     this.querySelectorAll("s3d-math").forEach(node=>{
       const mode=(node.getAttribute("mode")||"curve").toLowerCase();
+      if(mode==="parametric"){
+        const parseRange=(attribute,fallback)=> {
+          const values=(node.getAttribute(attribute)||fallback).trim().split(/[ ,]+/).map(Number);
+          return values.length===2&&values.every(Number.isFinite)&&values[0]!==values[1]?values:null;
+        };
+        const uRange=parseRange("u-range","0 6.283185307179586");
+        const vRange=parseRange("v-range","-30 30");
+        const stepValues=(node.getAttribute("steps")||"32 8").trim().split(/[ ,]+/).map(Number);
+        if(!uRange||!vRange||stepValues.length!==2||!stepValues.every(Number.isFinite)){
+          this._diag("warn","Invalid s3d-math parametric ranges or steps",{uRange:node.getAttribute("u-range"),vRange:node.getAttribute("v-range"),steps:node.getAttribute("steps")});
+          return;
+        }
+        const uSteps=Math.round(clamp(stepValues[0],2,240));
+        const vSteps=Math.round(clamp(stepValues[1],2,120));
+        const expressions=["x","y","z"].map(axis=>node.getAttribute(axis)||"0");
+        let evaluators;
+        try{
+          evaluators=expressions.map(expression=>new Function("u","v","Math",'"use strict"; return ('+expression+');'));
+        }catch(error){
+          this._diag("error","Invalid s3d-math parametric expression",{expressions,error:String(error)});
+          return;
+        }
+        const grid=[];
+        try{
+          for(let i=0;i<=uSteps;i++){
+            const u=uRange[0]+(uRange[1]-uRange[0])*i/uSteps;
+            const row=[];
+            for(let j=0;j<=vSteps;j++){
+              const v=vRange[0]+(vRange[1]-vRange[0])*j/vSteps;
+              const values=evaluators.map(evaluate=>Number(evaluate(u,v,Math)));
+              if(!values.every(Number.isFinite))throw new Error("Expression returned a non-finite coordinate");
+              row.push({x:values[0],y:values[1],z:values[2]});
+            }
+            grid.push(row);
+          }
+        }catch(error){
+          this._diag("error","s3d-math parametric evaluation failed",{expressions,error:String(error)});
+          return;
+        }
+        const fill=node.getAttribute("fill")||"#8b5cf6";
+        const stroke=node.getAttribute("stroke")||"none";
+        const opacity=num(node,"opacity",1);
+        const owner=node.closest("pivotable");
+        for(let i=0;i<uSteps;i++){
+          for(let j=0;j<vSteps;j++){
+            // Each grid cell becomes a quad; pushFace handles transforms,
+            // lighting, culling, depth sorting, and SVG projection.
+            pushFace([grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]],fill,stroke,opacity,owner,node);
+          }
+        }
+        return;
+      }
       if(mode!=="curve")return;
       const range=(node.getAttribute("t-range")||"0 6.283185307179586").trim().split(/[ ,]+/).map(Number);
       if(range.length!==2||!range.every(Number.isFinite)||range[0]===range[1]){

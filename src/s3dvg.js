@@ -1109,7 +1109,7 @@ class S3DVG extends HTMLElement {
     const lines=[];
     if(show.includes("orientation"))lines.push("FB: "+orientation.fb+"   LR: "+orientation.lr+"   UD: "+orientation.ud);
     if(show.includes("camera"))lines.push("Camera: "+[c.x,c.y,c.z].map(v=>v.toFixed(1)).join(", ")+"  Target: "+[c.tx,c.ty,c.tz].map(v=>v.toFixed(1)).join(", "));
-    if(show.includes("stats"))lines.push("Scene faces: "+(this._lastSceneCounts?.faces||0)+"  Visible: "+(this._lastRenderedCount||0)+"  Render: "+(this._lastRenderDuration||0).toFixed(2)+" ms");
+    if(show.includes("stats"))lines.push("Generated: "+(this._lastSceneCounts?.faces||0)+"  Submitted: "+(this._lastRenderedCount||0)+"  Render: "+(this._lastRenderDuration||0).toFixed(2)+" ms");
     if(show.includes("culling"))lines.push("Backface culled: "+(this._debugStats?.culled||0)+"  Off-screen: "+(this._lastFrustumCulled||0));
     if(show.includes("textures"))lines.push("Textured faces: "+(this._debugStats?.textured||0)+"  Images: "+this._imagePreloads.size);
     if(show.includes("rotation"))lines.push("Scene rotation: "+[this.rotation.x,this.rotation.y,this.rotation.z].map(v=>(v*180/Math.PI).toFixed(1)+"°").join(", "));

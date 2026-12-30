@@ -788,10 +788,13 @@ class S3DVG extends HTMLElement {
         }
         const grid=cached.grid,fill=node.getAttribute("fill")||"#8b5cf6",stroke=node.getAttribute("stroke")||"none";
         const opacity=num(node,"opacity",1),owner=node.closest("pivotable");
+        const quad=[null,null,null,null];
         for(const chunk of cached.chunks){
           if(chunkOutside(chunk,node,owner)){debugStats.chunkCulled++;continue;}
-          for(let i=chunk.i;i<chunk.ie;i++)for(let j=chunk.j;j<chunk.je;j++)
-            pushFace([grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]],fill,stroke,opacity,owner,node);
+          for(let i=chunk.i;i<chunk.ie;i++)for(let j=chunk.j;j<chunk.je;j++){
+            quad[0]=grid[i][j];quad[1]=grid[i+1][j];quad[2]=grid[i+1][j+1];quad[3]=grid[i][j+1];
+            pushFace(quad,fill,stroke,opacity,owner,node);
+          }
         }
         return;
       }
@@ -830,10 +833,13 @@ class S3DVG extends HTMLElement {
         }
         const grid=cached.grid,fill=node.getAttribute("fill")||"#8b5cf6",stroke=node.getAttribute("stroke")||"none";
         const opacity=num(node,"opacity",1),owner=node.closest("pivotable");
+        const quad=[null,null,null,null];
         for(const chunk of cached.chunks){
           if(chunkOutside(chunk,node,owner)){debugStats.chunkCulled++;continue;}
-          for(let i=chunk.i;i<chunk.ie;i++)for(let j=chunk.j;j<chunk.je;j++)
-            pushFace([grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]],fill,stroke,opacity,owner,node);
+          for(let i=chunk.i;i<chunk.ie;i++)for(let j=chunk.j;j<chunk.je;j++){
+            quad[0]=grid[i][j];quad[1]=grid[i+1][j];quad[2]=grid[i+1][j+1];quad[3]=grid[i][j+1];
+            pushFace(quad,fill,stroke,opacity,owner,node);
+          }
         }
         return;
       }
@@ -1247,8 +1253,14 @@ class S3DVG extends HTMLElement {
     const output=document.createDocumentFragment();
     const faces=this._scene();
     if(faces.length>1)faces.sort((a,b)=>a.depth-b.depth);
-    this._lastRenderFaceCount=faces.filter(item=>!item.isLine&&!item.isText).length;
-    this._lastSceneCounts={objects:faces.length,faces:this._lastRenderFaceCount,lines:faces.filter(item=>item.isLine).length,text:faces.filter(item=>item.isText).length};
+    let sceneFaceCount=0,sceneLineCount=0,sceneTextCount=0;
+    for(const item of faces){
+      if(item.isLine)sceneLineCount++;
+      else if(item.isText)sceneTextCount++;
+      else sceneFaceCount++;
+    }
+    this._lastRenderFaceCount=sceneFaceCount;
+    this._lastSceneCounts={objects:faces.length,faces:sceneFaceCount,lines:sceneLineCount,text:sceneTextCount};
     const defs=el("defs");
     // Rebuild definitions while keeping the outer SVG defs node stable.
     const sourceDefs=this.querySelector(":scope > defs");

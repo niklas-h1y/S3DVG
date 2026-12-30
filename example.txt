@@ -13,7 +13,7 @@
     s3d-vg { display: block; width: 100%; margin-top: 20px; }
     code { color: #93c5fd; }
   </style>
-  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@2919cb07940589bc6208d0212acd908fef3c31a8/src/s3dvg.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@9b9f5027a04f60b4e475267b54498a314788dc65/src/s3dvg.js"></script>
 </head>
 <body>
 <main>
@@ -51,6 +51,7 @@
 
       <!-- A sampled parametric helix generated directly from x(t), y(t), z(t). -->
       <s3d-math mode="curve" x="Math.cos(t) * 80" y="t * 15" z="Math.sin(t) * 80" t-range="-6.28 6.28" steps="120" stroke="#f472b6" stroke-width="3"></s3d-math>
+      <s3d-math mode="parametric" x="(80 + v * Math.cos(u / 2)) * Math.cos(u)" y="v * Math.sin(u / 2)" z="(80 + v * Math.cos(u / 2)) * Math.sin(u)" u-range="0 6.283" v-range="-30 30" steps="32 8" fill="#a78bfa" stroke="#ddd6fe" stroke-width="0.8"></s3d-math>
 
     </pivotable>
 

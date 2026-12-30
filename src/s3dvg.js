@@ -1,7 +1,7 @@
 /**
  * S3DVG — Scalable 3D Vector Graphics
  * A dependency-free, declarative 3D-to-SVG renderer.
- * v0.2.0 — core renderer, primitives and declarative draggable objects.
+ * v0.2.0 — core renderer, primitives and pointer-rotatable objects.
  */
 const NS = "http://www.w3.org/2000/svg";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -95,14 +95,17 @@ class S3DVG extends HTMLElement {
       const scaleX=vb.width/rect.width, scaleY=vb.height/rect.height;
       this.drag={owner,x:e.clientX,y:e.clientY,scaleX,scaleY,pointerId:e.pointerId};
       this.svg.setPointerCapture(e.pointerId);
+      face.style.cursor="grabbing";
       e.preventDefault();
     });
     this.svg.addEventListener("pointermove",e=>{
       if(!this.drag)return;
       const d=this.drag, dx=(e.clientX-d.x)*d.scaleX, dy=(e.clientY-d.y)*d.scaleY;
       d.x=e.clientX; d.y=e.clientY;
-      d.owner.setAttribute("x",num(d.owner,"x")+dx);
-      d.owner.setAttribute("y",num(d.owner,"y")+dy);
+      // Horizontal pointer movement rotates around the vertical axis;
+      // vertical movement rotates around the horizontal axis.
+      d.owner.setAttribute("rotate-y",num(d.owner,"rotate-y")+dx*.7);
+      d.owner.setAttribute("rotate-x",num(d.owner,"rotate-x")-dy*.7);
       this.render();
     });
     const end=()=>{this.drag=null;};
@@ -130,7 +133,11 @@ class S3DVG extends HTMLElement {
       if(vertices.length<3)return;
       if(owner) {
         const ox=num(owner,"x"), oy=num(owner,"y"), oz=num(owner,"z");
-        vertices=vertices.map(p=>({x:p.x+ox,y:p.y+oy,z:p.z+oz}));
+        const orx=rad(num(owner,"rotate-x")), ory=rad(num(owner,"rotate-y")), orz=rad(num(owner,"rotate-z"));
+        vertices=vertices.map(p=>{
+          const local=rotate(p,orx,ory,orz);
+          return {x:local.x+ox,y:local.y+oy,z:local.z+oz};
+        });
       }
       const world=vertices.map(p=>rotate(p,this.rotation.x,this.rotation.y,this.rotation.z));
       const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));

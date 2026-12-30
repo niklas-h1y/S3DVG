@@ -778,25 +778,21 @@ class S3DVG extends HTMLElement {
     const projection={c,forward,right,down,focal:(h/2)/Math.tan(rad(c.fov)/2)};
     const output=document.createDocumentFragment();
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
-    const textureDefs=el("defs");
-    const textureGroups=new Map();
+    const defs=el("defs");
+    const imageIds=new Map();
     let textureIndex=0;
     this._dragOwners=[];
     for(const item of faces){
       if(item.isLine){
         const pts=item.vertices.map(p=>this._project(p,w,h,projection));
         if(pts.some(p=>!p))continue;
-        const line=el("polyline",{points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"});
-        output.append(line);
+        output.append(el("polyline",{points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"}));
         continue;
       }
       if(item.isText){
         const screen=this._project(item.point,w,h,projection);
         if(!screen)continue;
-        const label=el("text",{
-          x:screen.x,y:screen.y,fill:item.fill,"font-size":item.size,
-          "text-anchor":item.anchor,"dominant-baseline":"middle","pointer-events":"none"
-        });
+        const label=el("text",{x:screen.x,y:screen.y,fill:item.fill,"font-size":item.size,"text-anchor":item.anchor,"dominant-baseline":"middle","pointer-events":"none"});
         label.textContent=item.text;
         output.append(label);
         continue;
@@ -804,11 +800,7 @@ class S3DVG extends HTMLElement {
       const pts=item.vertices.map(p=>this._project(p,w,h,projection));
       if(pts.some(p=>!p))continue;
       const pointString=pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
-      const attrs={
-        points:pointString,
-        fill:item.fill,stroke:item.stroke==="seamless"?item.fill:item.stroke,
-        "stroke-width":item.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:item.opacity
-      };
+      const attrs={points:pointString,fill:item.fill,stroke:item.stroke==="seamless"?item.fill:item.stroke,"stroke-width":item.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:item.opacity};
       if(item.filter)attrs.filter=item.filter;
       if(item.dash)attrs["stroke-dasharray"]=item.dash;
       if(item.owner&&item.owner.getAttribute("enabled")==="true"){
@@ -818,48 +810,60 @@ class S3DVG extends HTMLElement {
       }
       const polygon=el("polygon",attrs);
       output.append(polygon);
-      if(item.texture?.src){
-        const key=item.texture.groupKey||item.texture.src;
-        let group=textureGroups.get(key);
-        if(!group){
-          group={src:item.texture.src,fit:item.texture.fit,opacity:item.texture.opacity,xs:[],ys:[],faces:[]};
-          textureGroups.set(key,group);
-        }
-        group.xs.push(...pts.map(p=>p.x));group.ys.push(...pts.map(p=>p.y));
-        group.faces.push(polygon);
-      }
-    }
-    // Shared patterns keep the six-image-per-side limit while each textured
-    // face remains in painter order, allowing nearer geometry to occlude it.
-    for(const group of textureGroups.values()){
-      // Preload external images once so animated SVG rebuilds do not continually restart decoding.
-      let preload=this._imagePreloads.get(group.src);
+      if(!item.texture?.src)continue;
+
+      // Keep one external SVG image per source URL. Each face gets its own
+      // clip path and <use>, so separate faces never share a stretched atlas.
+      const src=item.texture.src;
+      let preload=this._imagePreloads.get(src);
       if(!preload){
         preload=new Image();
         preload.decoding="async";
-        this._imagePreloads.set(group.src,preload);
+        this._imagePreloads.set(src,preload);
         preload.onload=()=>this._scheduleRender();
-        preload.onerror=()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:group.src},bubbles:true}));
-        preload.src=group.src;
+        preload.onerror=()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src},bubbles:true}));
+        preload.src=src;
       }
       if(!preload.complete||!preload.naturalWidth)continue;
-      const textureId=`s3dvg-pattern-${textureIndex++}`;
-      const x=Math.min(...group.xs),y=Math.min(...group.ys);
-      const width=Math.max(1,Math.max(...group.xs)-x),height=Math.max(1,Math.max(...group.ys)-y);
-      const preserve=group.fit==="stretch"?"none":group.fit==="contain"?"xMidYMid meet":"xMidYMid slice";
-      const pattern=el("pattern",{id:textureId,patternUnits:"userSpaceOnUse",patternContentUnits:"userSpaceOnUse",x,y,width,height});
-      const image=el("image",{x,y,width,height,opacity:group.opacity,preserveAspectRatio:preserve,visibility:"visible",display:"inline","pointer-events":"none"});
-      image.setAttribute("href",group.src);
-      image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",group.src);
-      if(!preload._s3dvgLoadEventSent){
-        preload._s3dvgLoadEventSent=true;
-        this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src:group.src},bubbles:true}));
+
+      let imageId=imageIds.get(src);
+      if(!imageId){
+        imageId=`s3dvg-image-source-${textureIndex++}`;
+        imageIds.set(src,imageId);
+        const sourceImage=el("image",{id:imageId,x:0,y:0,width:preload.naturalWidth,height:preload.naturalHeight,preserveAspectRatio:"none"});
+        sourceImage.setAttribute("href",src);
+        sourceImage.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",src);
+        defs.append(sourceImage);
+        if(!preload._s3dvgLoadEventSent){
+          preload._s3dvgLoadEventSent=true;
+          this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src},bubbles:true}));
+        }
       }
-      pattern.append(image);
-      textureDefs.append(pattern);
-      for(const face of group.faces)face.setAttribute("fill",`url(#${textureId})`);
+
+      const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+      const x=Math.min(...xs),y=Math.min(...ys);
+      const bw=Math.max(1,Math.max(...xs)-x),bh=Math.max(1,Math.max(...ys)-y);
+      const iw=preload.naturalWidth,ih=preload.naturalHeight;
+      const fit=item.texture.fit||"cover";
+      let sx,sy,tx=x,ty=y;
+      if(fit==="stretch"){
+        sx=bw/iw;sy=bh/ih;
+      }else{
+        const scale=fit==="contain"?Math.min(bw/iw,bh/ih):Math.max(bw/iw,bh/ih);
+        sx=sy=scale;
+        tx+=(bw-iw*scale)/2;
+        ty+=(bh-ih*scale)/2;
+      }
+      const clipId=`s3dvg-face-clip-${textureIndex++}`;
+      const clip=el("clipPath",{id:clipId,clipPathUnits:"userSpaceOnUse"});
+      clip.append(el("polygon",{points:pointString}));
+      defs.append(clip);
+      const use=el("use",{transform:`translate(${tx} ${ty}) scale(${sx} ${sy})`,"clip-path":`url(#${clipId})`,opacity:item.texture.opacity??1,"pointer-events":"none"});
+      use.setAttribute("href",`#${imageId}`);
+      use.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",`#${imageId}`);
+      output.append(use);
     }
-    if(textureDefs.childNodes.length)this.svg.append(textureDefs);
+    if(defs.childNodes.length)this.svg.append(defs);
     this.svg.append(output);
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }

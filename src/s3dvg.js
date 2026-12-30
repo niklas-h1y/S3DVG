@@ -615,6 +615,56 @@ class S3DVG extends HTMLElement {
     // feed the sampled 3D points through the same projection pipeline as lines.
     this.querySelectorAll("s3d-math").forEach(node=>{
       const mode=(node.getAttribute("mode")||"curve").toLowerCase();
+      if(mode==="surface"){
+        const parseRange=(attribute,fallback)=> {
+          const values=(node.getAttribute(attribute)||fallback).trim().split(/[ ,]+/).map(Number);
+          return values.length===2&&values.every(Number.isFinite)&&values[0]!==values[1]?values:null;
+        };
+        const xRange=parseRange("x-range","-100 100");
+        const zRange=parseRange("z-range","-100 100");
+        const stepValues=(node.getAttribute("steps")||"32 32").trim().split(/[ ,]+/).map(Number);
+        if(!xRange||!zRange||stepValues.length<1||stepValues.length>2||!stepValues.every(Number.isFinite)){
+          this._diag("warn","Invalid s3d-math surface ranges or steps",{xRange:node.getAttribute("x-range"),zRange:node.getAttribute("z-range"),steps:node.getAttribute("steps")});
+          return;
+        }
+        const xSteps=Math.round(clamp(stepValues[0],2,240));
+        const zSteps=Math.round(clamp(stepValues[1]??stepValues[0],2,240));
+        const expression=node.getAttribute("y")||"0";
+        let evaluate;
+        try{
+          evaluate=new Function("x","z","Math",'"use strict"; return ('+expression+');');
+        }catch(error){
+          this._diag("error","Invalid s3d-math surface expression",{expression,error:String(error)});
+          return;
+        }
+        const grid=[];
+        try{
+          for(let i=0;i<=xSteps;i++){
+            const x=xRange[0]+(xRange[1]-xRange[0])*i/xSteps;
+            const row=[];
+            for(let j=0;j<=zSteps;j++){
+              const z=zRange[0]+(zRange[1]-zRange[0])*j/zSteps;
+              const y=Number(evaluate(x,z,Math));
+              if(!Number.isFinite(y))throw new Error("Expression returned a non-finite height");
+              row.push({x,y,z});
+            }
+            grid.push(row);
+          }
+        }catch(error){
+          this._diag("error","s3d-math surface evaluation failed",{expression,error:String(error)});
+          return;
+        }
+        const fill=node.getAttribute("fill")||"#8b5cf6";
+        const stroke=node.getAttribute("stroke")||"none";
+        const opacity=num(node,"opacity",1);
+        const owner=node.closest("pivotable");
+        for(let i=0;i<xSteps;i++){
+          for(let j=0;j<zSteps;j++){
+            pushFace([grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]],fill,stroke,opacity,owner,node);
+          }
+        }
+        return;
+      }
       if(mode==="parametric"){
         const parseRange=(attribute,fallback)=> {
           const values=(node.getAttribute(attribute)||fallback).trim().split(/[ ,]+/).map(Number);

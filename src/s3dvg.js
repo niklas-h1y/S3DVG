@@ -347,9 +347,9 @@ class S3DVG extends HTMLElement {
             // Hide internal segment strokes so multi-segment bevels read as one surface.
             // Reverse the front bevel winding so its normal points out of the
             // front-facing surface; backface culling otherwise drops this band.
-            pushFace([nextFront[i],nextFront[next],previousFront[next],previousFront[i]],fill,"none",opacity,owner,node);
+            pushFace([nextFront[i],nextFront[next],previousFront[next],previousFront[i]],fill,"seamless",opacity,owner,node);
             // The rear bevel uses the opposite-facing winding.
-            pushFace([nextBack[next],nextBack[i],previousBack[i],previousBack[next]],fill,"none",opacity,owner,node);
+            pushFace([nextBack[next],nextBack[i],previousBack[i],previousBack[next]],fill,"seamless",opacity,owner,node);
           }
           previousFront=nextFront;
           previousBack=nextBack;
@@ -385,7 +385,7 @@ class S3DVG extends HTMLElement {
       if(pts.some(p=>!p))continue;
       const attrs={
         points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),
-        fill:face.fill,stroke:face.stroke,"stroke-width":1.2,"stroke-linejoin":"round",opacity:face.opacity
+        fill:face.fill,stroke:face.stroke==="seamless"?face.fill:face.stroke,"stroke-width":face.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:face.opacity
       };
       if(face.owner && face.owner.getAttribute("enabled")==="true") {
         const index=this._dragOwners.push(face.owner)-1;

@@ -216,4 +216,4 @@ class S3DVG extends HTMLElement {
   }
 }
 if(!customElements.get("s3dvg")) customElements.define("s3dvg",S3DVG);
-export {S3DVG};
+window.S3DVG = S3DVG;

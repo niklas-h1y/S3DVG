@@ -808,12 +808,14 @@ class S3DVG extends HTMLElement {
     for(const group of orderedTextureGroups){
       const textureId=`s3dvg-clip-${textureIndex++}`;
       const clip=el("clipPath",{id:textureId,clipPathUnits:"userSpaceOnUse"});
-      const compoundPath=group.polygons.map(points=>{
+      // Keep one image element per directional group, but use individual
+      // polygon clip primitives. This avoids compound-path fill-rule edge cases.
+      for(const points of group.polygons){
         const coords=points.trim().split(/\s+/).map(pair=>pair.split(",").map(Number));
-        if(coords.length<3||coords.some(pair=>pair.length!==2||!pair.every(Number.isFinite)))return "";
-        return `M${coords.map(([px,py])=>`${px},${py}`).join("L")}Z`;
-      }).join("");
-      if(compoundPath)clip.append(el("path",{d:compoundPath,"fill-rule":"evenodd","clip-rule":"evenodd"}));
+        if(coords.length<3||coords.some(pair=>pair.length!==2||!pair.every(Number.isFinite)))continue;
+        clip.append(el("polygon",{points:coords.map(([px,py])=>`${px},${py}`).join(" ")}));
+      }
+      if(!clip.childNodes.length)continue;
       textureDefs.append(clip);
       const x=Math.min(...group.xs),y=Math.min(...group.ys);
       const width=Math.max(1,Math.max(...group.xs)-x),height=Math.max(1,Math.max(...group.ys)-y);

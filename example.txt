@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>S3DVG — Heightmap Surface</title>
+  <title>S3DVG — Optimized Heightmap</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -21,14 +21,15 @@
     p { margin: 0; color: #aab8cf; }
     s3d-vg { display: block; width: 100%; margin-top: 16px; }
   </style>
-  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@b3ed04ea9601974219dcda42924ba2b0beb89d38/src/s3dvg.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@4061253aa910b1c74380dfadd570c720be4d76db/src/s3dvg.js"></script>
 </head>
 <body>
 <main>
-  <h1>Procedural Heightmap Surface</h1>
-  <p>A 3D terrain generated from y = f(x, z). Drag to rotate; scroll or pinch to zoom.</p>
+  <h1>Optimized Procedural Heightmap</h1>
+  <p>Cached terrain geometry, pooled SVG elements and reduced detail while dragging. Rotate to see the live render-time statistics.</p>
 
   <s3d-vg width="860" height="620" background="#080d1b">
+    <debug position="top-left" show="orientation camera stats culling" background="#111827" color="#ffffff" opacity="0.9" font-size="12"></debug>
     <s3d-camera x="0" y="-115" z="390" fov="48"></s3d-camera>
     <light type="ambient" intensity="0.5"></light>
     <light type="directional" x="-1" y="-1" z="1" intensity="0.85"></light>
@@ -38,7 +39,7 @@
         mode="surface"
         x-range="-120 120"
         z-range="-120 120"
-        steps="56 56"
+        steps="72 72"
         y="22 * Math.sin(x / 22) * Math.cos(z / 25) + 10 * Math.cos(Math.sqrt(x*x + z*z) / 18)"
         fill="#16a085"
         stroke="#a7f3d0"

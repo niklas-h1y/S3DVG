@@ -323,7 +323,8 @@ class S3DVG extends HTMLElement {
       const facing=n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z;
       const culling=source?.closest("culling");
       const cullingEnabled=culling ? culling.getAttribute("enabled")!=="false" : true;
-      if(cullingEnabled&&facing<=0)return;
+      const wireframe=source?.closest("wireframe")||this.querySelector(":scope > wireframe");
+      if(cullingEnabled&&facing<=0&&!wireframe)return;
       const material=source?.closest("material")||this.querySelector(":scope > material");
       const shading=material?.getAttribute("shading")||"flat";
       const backFill=material?.getAttribute("back-fill");
@@ -337,14 +338,22 @@ class S3DVG extends HTMLElement {
           const specular=Math.max(0,num(material||source||this,"specular",0));
           if(specular>0){
             const halfVector=normalize({x:l.dir.x+toCamera.x,y:l.dir.y+toCamera.y,z:l.dir.z+toCamera.z});
-            const shine=Math.pow(Math.max(0,normal.x*halfVector.x+normal.y*halfVector.y+normal.z*halfVector.z),Math.max(1,num(material,"shininess",32)));
+            const shine=Math.pow(Math.max(0,normal.x*halfVector.x+normal.y*halfVector.y+normal.z*halfVector.z),Math.max(1,num(material||source||this,"shininess",32)));
             lit+=specular*shine*l.intensity;
           }
         }
         if(shading==="cel")lit=Math.floor(clamp(lit,0,1)*3)/3;
       }
       const intensity=shading==="unlit"?1:clamp(lit,.12,1.35);
-      objects.push({vertices:world,fill:colorWithLight(fill,intensity),stroke,opacity,depth:center.z,owner});
+      const isWireframe=!!wireframe;
+      objects.push({
+        vertices:world,
+        fill:isWireframe?"none":colorWithLight(fill,intensity),
+        stroke:isWireframe?(wireframe.getAttribute("stroke")||"#94a3b8"):stroke,
+        dash:isWireframe&&facing<=0?(wireframe.getAttribute("back-dash")||"4 3"):null,
+        opacity:isWireframe?num(wireframe,"opacity",opacity):opacity,
+        depth:center.z,owner
+      });
     };
     this.querySelectorAll("path").forEach(node=>{
       const raw=parsePathData(node.getAttribute("d")||"");
@@ -493,8 +502,10 @@ class S3DVG extends HTMLElement {
       if(pts.some(p=>!p))continue;
       const attrs={
         points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),
-        fill:face.fill,stroke:face.stroke==="seamless"?face.fill:face.stroke,"stroke-width":face.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:face.opacity
+        fill:face.fill,stroke:face.stroke==="seamless"?face.fill:face.stroke,
+        "stroke-width":face.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:face.opacity
       };
+      if(face.dash)attrs["stroke-dasharray"]=face.dash;
       if(face.owner && face.owner.getAttribute("enabled")==="true") {
         const index=this._dragOwners.push(face.owner)-1;
         attrs["data-drag-index"]=index;

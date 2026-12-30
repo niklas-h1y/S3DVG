@@ -215,5 +215,5 @@ class S3DVG extends HTMLElement {
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }
 }
-if(!customElements.get("s3dvg")) customElements.define("s3dvg",S3DVG);
+if(!customElements.get("s3d-vg")) customElements.define("s3d-vg",S3DVG);
 window.S3DVG = S3DVG;

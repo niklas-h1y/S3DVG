@@ -81,9 +81,9 @@ class S3DVG extends HTMLElement {
     this._observer=new MutationObserver(records=>{
       if(!records.length)return;
       const cameraChanged=records.some(record=>
-        record.target.nodeName?.toLowerCase()==="camera" ||
+        record.target.nodeName?.toLowerCase()==="s3d-camera" ||
         [...record.addedNodes,...record.removedNodes].some(node=>
-          node.nodeName?.toLowerCase()==="camera"
+          node.nodeName?.toLowerCase()==="s3d-camera"
         )
       );
       if(cameraChanged)this._cameraFromMarkup();
@@ -308,7 +308,7 @@ class S3DVG extends HTMLElement {
     }
   }
   _cameraFromMarkup() {
-    const c=this.querySelector("camera");
+    const c=this.querySelector("s3d-camera");
     if(!c){
       this.camera={x:0,y:0,z:420,fov:45,projection:"perspective"};
       return;

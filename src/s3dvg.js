@@ -247,12 +247,10 @@ class S3DVG extends HTMLElement {
       </style>`;
     this.svg=el("svg",{width,height,viewBox:`0 0 ${width} ${height}`,role:"img",tabindex:"0","aria-label":"Interactive 3D scene"});
     this.svg.style.background=this.getAttribute("background")||"transparent";
-    const sourceDefs=this.querySelector("defs");
-    if(sourceDefs){
-      const defs=el("defs");
-      for(const child of sourceDefs.childNodes){const clone=cloneSVGNode(child);if(clone)defs.append(clone);}
-      this.svg.append(defs);
-    }
+    this._defsLayer=el("defs");
+    this._sceneLayer=el("g",{"data-s3dvg-scene":"true"});
+    this._svgPools={polygon:[],polyline:[],text:[]};
+    this.svg.append(this._defsLayer,this._sceneLayer);
     this.shadowRoot.append(this.svg);
 
   }
@@ -1144,8 +1142,17 @@ class S3DVG extends HTMLElement {
   _renderUnsafe() {
     if(!this.svg)return;
     const vb=this.svg.viewBox.baseVal,w=vb.width,h=vb.height;
-    this.svg.replaceChildren();
-    const c=this.camera,forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.z});
+    this.svg.querySelector('[data-s3dvg-debug="true"]')?.remove();
+    const poolCursor={polygon:0,polyline:0,text:0};
+    const acquire=(kind,attrs)=>{
+      const pool=this._svgPools[kind],index=poolCursor[kind]++;
+      const node=pool[index]||(pool[index]=el(kind));
+      for(const attribute of [...node.attributes])node.removeAttribute(attribute.name);
+      for(const [name,value] of Object.entries(attrs))node.setAttribute(name,String(value));
+      if(kind==="text")node.textContent="";
+      return node;
+    };
+    const c=this.camera,forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.c});
     const upReference=Math.abs(forward.y)>.999?{x:0,y:0,z:1}:{x:0,y:-1,z:0};
     const right=normalize(cross(upReference,forward));
     const down=normalize(cross(right,forward));
@@ -1155,9 +1162,7 @@ class S3DVG extends HTMLElement {
     this._lastRenderFaceCount=faces.filter(item=>!item.isLine&&!item.isText).length;
     this._lastSceneCounts={objects:faces.length,faces:this._lastRenderFaceCount,lines:faces.filter(item=>item.isLine).length,text:faces.filter(item=>item.isText).length};
     const defs=el("defs");
-    // _renderUnsafe replaces the SVG contents on every frame, so restore
-    // declarative scene definitions (gradients, filters, clip paths, etc.)
-    // before adding renderer-generated texture definitions.
+    // Rebuild definitions while keeping the outer SVG defs node stable.
     const sourceDefs=this.querySelector(":scope > defs");
     if(sourceDefs){for(const child of sourceDefs.childNodes){const clone=cloneSVGNode(child);if(clone)defs.append(clone);}}
     const textureGroups=new Map();
@@ -1167,13 +1172,13 @@ class S3DVG extends HTMLElement {
       if(item.isLine){
         const pts=item.vertices.map(p=>this._project(p,w,h,projection));
         if(pts.some(p=>!p))continue;
-        output.append(el("polyline",{points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"}));
+        output.append(acquire("polyline",{points:pts.map(p=>p.x.toFixed(2)+","+p.y.toFixed(2)).join(" "),fill:"none",stroke:item.stroke,"stroke-width":item.strokeWidth,opacity:item.opacity,"stroke-linecap":"round","stroke-linejoin":"round"}));
         continue;
       }
       if(item.isText){
         const screen=this._project(item.point,w,h,projection);
         if(!screen)continue;
-        const label=el("text",{x:screen.x,y:screen.y,fill:item.fill,"font-size":item.size,"text-anchor":item.anchor,"dominant-baseline":"middle","pointer-events":"none"});
+        const label=acquire("text",{x:screen.x,y:screen.y,fill:item.fill,"font-size":item.size,"text-anchor":item.anchor,"dominant-baseline":"middle","pointer-events":"none"});
         label.textContent=item.text;
         output.append(label);
         continue;
@@ -1189,7 +1194,7 @@ class S3DVG extends HTMLElement {
         attrs["data-drag-index"]=index;
         attrs.style="cursor:grab";
       }
-      const polygon=el("polygon",attrs);
+      const polygon=acquire("polygon",attrs);
       output.append(polygon);
       if(item.texture?.src&&["sphere","mesh","cube"].includes(item.texture.shapeType)&&item.texture.uv?.length===item.vertices.length){
         let preload=this._imagePreloads.get(item.texture.src);
@@ -1290,8 +1295,8 @@ class S3DVG extends HTMLElement {
       defs.append(pattern);
       for(const polygon of group.polygons)polygon.setAttribute("fill",`url(#${patternId})`);
     }
-    if(defs.childNodes.length)this.svg.append(defs);
-    this.svg.append(output);
+    this._defsLayer.replaceChildren(...defs.childNodes);
+    this._sceneLayer.replaceChildren(output);
     this._renderDebugOverlay();
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }

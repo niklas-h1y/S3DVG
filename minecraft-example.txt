@@ -53,7 +53,7 @@ kbd{background:#1e293b;border:1px solid #475569;border-radius:4px;padding:1px 5p
 const scene=document.getElementById("game"),world=document.getElementById("world"),camera=scene.querySelector("s3d-camera");
 const sizeSelect=document.getElementById("worldSize"),stats=document.getElementById("stats");
 const BLOCK=40,keys=new Set(),blocks=new Map();
-let worldSize=12,player={x:0,z:240,y:-28,yaw:0,pitch:0,vy:0,onGround:true},drag=null,lastTime=0,frames=0,fps=0,lastFps=performance.now();
+let worldSize=12,player={x:0,z:240,y:-28,yaw:0,pitch:0,vy:0,onGround:true},drag=null,wasDragged=false,lastTime=0,frames=0,fps=0,lastFps=performance.now();
 const keyOf=(x,y,z)=>x+","+y+","+z;
 function addBlock(ix,iy,iz,color){
  const node=document.createElement("cube");
@@ -127,13 +127,13 @@ function tick(now){
  frames++;if(now-lastFps>=1000){fps=Math.round(frames*1000/(now-lastFps));frames=0;lastFps=now;updateStats();}
  requestAnimationFrame(tick);
 }
-scene.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY};scene.setPointerCapture?.(e.pointerId);});
+scene.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY};wasDragged=false;scene.setPointerCapture?.(e.pointerId);});
 scene.addEventListener("pointermove",e=>{
- if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
+ if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)wasDragged=true;drag={x:e.clientX,y:e.clientY};
  player.yaw-=dx*.006;player.pitch=Math.max(-1.15,Math.min(1.15,player.pitch+dy*.005));updateCamera();
 });
 scene.addEventListener("pointerup",()=>drag=null);scene.addEventListener("pointercancel",()=>drag=null);
-scene.addEventListener("click",()=>{if(!drag)breakTarget();});
+scene.addEventListener("click",()=>{if(!wasDragged)breakTarget();wasDragged=false;});
 window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();keys.add(k);if(k==="e")placeTarget();if(k==="q")breakTarget();});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
 window.addEventListener("blur",()=>keys.clear());

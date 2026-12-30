@@ -131,6 +131,29 @@ class S3DVG extends HTMLElement {
     this._renderFrame=0;
     this._imagePreloads=new Map();
   }
+  _diagnosticsEnabled() { return this.getAttribute("diagnostics")==="true"; }
+  _diag(level,message,detail={}) {
+    if(!this._diagnosticsEnabled())return;
+    const entry={level,message,time:typeof performance!=="undefined"?performance.now():Date.now(),detail};
+    this._diagnosticLog??=[];
+    this._diagnosticLog.push(entry);
+    if(this._diagnosticLog.length>200)this._diagnosticLog.shift();
+    const threshold=this.getAttribute("diagnostics-level")||"info";
+    const rank={info:0,warn:1,error:2};
+    if((rank[level]??0)>=(rank[threshold]??0)){
+      const method=level==="error"?"error":level==="warn"?"warn":"info";
+      console[method]?.("[S3DVG]",message,detail);
+    }
+    this.dispatchEvent(new CustomEvent("s3dvg-diagnostic",{detail:entry,bubbles:true}));
+  }
+  getDiagnostics() { return (this._diagnosticLog||[]).map(entry=>({...entry,detail:{...entry.detail}})); }
+  clearDiagnostics() { this._diagnosticLog=[]; }
+  setDiagnostics(enabled=true,level="info") {
+    this.setAttribute("diagnostics",String(!!enabled));
+    this.setAttribute("diagnostics-level",level);
+    this._diag("info","Diagnostics enabled",{level});
+    return this;
+  }
   connectedCallback() {
     // Observe only light-DOM source markup; SVG output lives in the shadow root.
     this._observer=new MutationObserver(records=>{
@@ -184,11 +207,16 @@ class S3DVG extends HTMLElement {
     this._initFrame=requestAnimationFrame(() => {
       this._initFrame=0;
       if(!this.isConnected)return;
-      this._cameraFromMarkup();
-      this._build();
-      this._bindDragging();
-      this.render();
-      this._startAnimations();
+      try {
+        this._cameraFromMarkup();
+        this._build();
+        this._bindDragging();
+        this._diag("info","Scene initialized",{camera:{...this.camera},width:num(this,"width",700),height:num(this,"height",500)});
+        this.render();
+        this._startAnimations();
+      } catch(error) {
+        this._diag("error","Scene initialization failed",{error:String(error),stack:error?.stack||""});
+      }
     });
   }
   _build() {
@@ -782,6 +810,16 @@ class S3DVG extends HTMLElement {
   }
   render() {
     if(!this.svg)return;
+    const started=performance.now();
+    try {
+      this._renderUnsafe();
+      this._diag("info","Render completed",{durationMs:Number((performance.now()-started).toFixed(2)),faces:this._lastRenderFaceCount||0,svgElements:this.svg?.querySelectorAll("*").length||0,imageTextures:this._lastTextureCount||0});
+    } catch(error) {
+      this._diag("error","Render failed",{error:String(error),stack:error?.stack||""});
+    }
+  }
+  _renderUnsafe() {
+    if(!this.svg)return;
     const vb=this.svg.viewBox.baseVal,w=vb.width,h=vb.height;
     this.svg.replaceChildren();
     const c=this.camera,forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.z});
@@ -791,6 +829,8 @@ class S3DVG extends HTMLElement {
     const projection={c,forward,right,down,focal:(h/2)/Math.tan(rad(c.fov)/2)};
     const output=document.createDocumentFragment();
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
+    this._lastRenderFaceCount=faces.filter(item=>!item.isLine&&!item.isText).length;
+    this._diag("info","Scene geometry collected",{objects:faces.length,faces:this._lastRenderFaceCount,lines:faces.filter(item=>item.isLine).length,text:faces.filter(item=>item.isText).length});
     const defs=el("defs");
     const textureGroups=new Map();
     this._dragOwners=[];
@@ -836,14 +876,15 @@ class S3DVG extends HTMLElement {
     // One SVG pattern per shape-side, not one clip path and image-use per
     // triangle. Every face in the group shares the same screen-space texture.
     let textureIndex=0;
+    this._lastTextureCount=textureGroups.size;
     for(const group of textureGroups.values()){
       let preload=this._imagePreloads.get(group.src);
       if(!preload){
         preload=new Image();
         preload.decoding="async";
         this._imagePreloads.set(group.src,preload);
-        preload.onload=()=>this._scheduleRender();
-        preload.onerror=()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:group.src},bubbles:true}));
+        preload.onload=()=>{this._diag("info","Image texture loaded",{src:group.src,width:preload.naturalWidth,height:preload.naturalHeight});this._scheduleRender();};
+        preload.onerror=()=>{this._diag("error","Image texture failed to load",{src:group.src});this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:group.src},bubbles:true}));};
         preload.src=group.src;
       }
       if(!preload.complete||!preload.naturalWidth)continue;

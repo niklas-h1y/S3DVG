@@ -247,34 +247,38 @@ class S3DVG extends HTMLElement {
         const miter= Math.abs(denom)>1e-5 ? clamp(distance/denom,-Math.abs(distance)*4,Math.abs(distance)*4) : distance;
         return {x:x+p[0]+bx*miter,y:y+p[1]+by*miter,z:z+faceZ};
       });
-      // Keep the extrusion's side silhouette at the original outline and expand
-      // the front/back rims outward to create a proud, external bevel.
+      // Outward bevel profile: the front/back faces retain the source outline,
+      // while the side wall flares beyond it. This creates a proud external edge
+      // instead of shrinking the face into a recessed rim.
       if(bevel>0){
-        const sideFront=offsetContour(0,half-bevel);
-        const sideBack=offsetContour(0,-half+bevel);
+        const sideFront=offsetContour(bevel,half-bevel);
+        const sideBack=offsetContour(bevel,-half+bevel);
         for(let i=0;i<raw.length;i++){
           const next=(i+1)%raw.length;
           pushFace([sideBack[i],sideBack[next],sideFront[next],sideFront[i]],fill,stroke,opacity,owner,node);
         }
-        let previousFront=sideFront,previousBack=sideBack;
+        const faceFront=raw.map(([px,py])=>({x:x+px,y:y+py,z:z+half}));
+        const faceBack=raw.map(([px,py])=>({x:x+px,y:y+py,z:z-half}));
+        let previousFront=faceFront,previousBack=faceBack;
         for(let step=1;step<=segments;step++){
           const t=step/segments;
           const eased=Math.sin(t*Math.PI/2);
+          const depthProgress=1-Math.cos(t*Math.PI/2);
           const outward=bevel*eased;
-          const zOffset=half-bevel+bevel*t;
+          const zOffset=half-bevel*depthProgress;
           const nextFront=offsetContour(outward,zOffset);
           const nextBack=offsetContour(outward,-zOffset);
           for(let i=0;i<raw.length;i++){
             const next=(i+1)%raw.length;
-            // No stroke on internal bevel bands: this prevents visible stacked stripes.
+            // Hide internal segment strokes so multi-segment bevels read as one surface.
             pushFace([previousFront[i],previousFront[next],nextFront[next],nextFront[i]],fill,"none",opacity,owner,node);
             pushFace([previousBack[next],previousBack[i],nextBack[i],nextBack[next]],fill,"none",opacity,owner,node);
           }
           previousFront=nextFront;
           previousBack=nextBack;
         }
-        pushFace(previousFront,fill,stroke,opacity,owner,node);
-        pushFace([...previousBack].reverse(),fill,stroke,opacity,owner,node);
+        pushFace(faceFront,fill,stroke,opacity,owner,node);
+        pushFace([...faceBack].reverse(),fill,stroke,opacity,owner,node);
       } else {
         for(let i=0;i<raw.length;i++){
           const next=(i+1)%raw.length;

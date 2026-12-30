@@ -1,120 +1,72 @@
-<!-- S3DVG current feature showcase -->
-<!-- Load src/s3dvg.js before this markup. No external dependencies. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S3DVG — Interactive feature showcase</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; color: #e2e8f0; background: #080d1b; font: 15px system-ui, sans-serif; }
+    main { max-width: 1000px; margin: auto; }
+    h1 { margin: 0 0 8px; }
+    p { color: #aab8cf; line-height: 1.5; }
+    s3d-vg { display: block; width: 100%; margin-top: 20px; }
+    code { color: #93c5fd; }
+  </style>
+  <script src="https://raw.githubusercontent.com/niklas-h1y/S3DVG/main/src/s3dvg.js"></script>
+</head>
+<body>
+<main>
+  <h1>S3DVG — live example</h1>
+  <p>Drag the scene to rotate it. Use the mouse wheel or pinch to zoom. Image textures are attached to shapes by ID using <code>&lt;s3d-image target="#shape-id"&gt;</code>.</p>
 
-<s3d-vg width="900" height="700" background="#0b1020">
+  <s3d-vg width="960" height="720" background="#0b1020">
+    <s3d-camera x="0" y="-35" z="650" fov="48" orbit="true" look-at="0 0 0"></s3d-camera>
 
-  <!-- Camera: perspective/orthographic projection, target and orbit interaction. -->
-  <s3d-camera x="0" y="-35" z="620" fov="48"
-              projection="perspective" look-at="0 0 0" orbit="true">
-  </s3d-camera>
+    <defs>
+      <linearGradient id="metal" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#bae6fd"></stop>
+        <stop offset="100%" stop-color="#1d4ed8"></stop>
+      </linearGradient>
+    </defs>
 
-  <!-- SVG definitions are copied into the generated SVG. -->
-  <defs>
-    <linearGradient id="metal" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#bae6fd"></stop>
-      <stop offset="55%" stop-color="#3b82f6"></stop>
-      <stop offset="100%" stop-color="#172554"></stop>
-    </linearGradient>
-    <radialGradient id="glow" cx="35%" cy="30%" r="70%">
-      <stop offset="0%" stop-color="#fef3c7"></stop>
-      <stop offset="100%" stop-color="#f97316"></stop>
-    </radialGradient>
-    <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="3"></feGaussianBlur>
-    </filter>
-  </defs>
+    <light type="ambient" intensity="0.4"></light>
+    <light type="directional" x="-1" y="-1" z="1" intensity="0.8"></light>
+    <material shading="flat" specular="0.2" shininess="30"></material>
+    <ground x="0" y="145" z="0" width="500" depth="500" divisions="12" fill="#172554" stroke="#334155"></ground>
 
-  <!-- Lighting and material controls. -->
-  <light type="ambient" intensity="0.35"></light>
-  <light type="directional" x="-1" y="-1" z="1" intensity="0.9"></light>
-  <material shading="flat" specular="0.25" shininess="28"
-            back-fill="#334155"></material>
-  <culling enabled="true"></culling>
+    <!-- Attach images to any supported shape by matching its id. -->
+    <s3d-image target="#photo-cube" src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=800" side="all" fit="cover"></s3d-image>
+    <s3d-image target="#photo-sphere" src="https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=800" side="all" fit="cover"></s3d-image>
+    <s3d-image target="#photo-mesh" src="https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800" side="front" fit="cover"></s3d-image>
 
-  <!-- Ground grid and coordinate axes. -->
-  <ground x="0" y="115" z="0" width="430" depth="430"
-          divisions="12" fill="#172554" stroke="#334155" opacity="0.75">
-  </ground>
-  <line x1="-210" y1="0" z1="0" x2="210" y2="0" z2="0"
-        stroke="#f87171" stroke-width="2"></line>
-  <line x1="0" y1="-190" z1="0" x2="0" y2="190" z2="0"
-        stroke="#4ade80" stroke-width="2"></line>
-  <line x1="0" y1="0" z1="-210" x2="0" y2="0" z2="210"
-        stroke="#60a5fa" stroke-width="2"></line>
+    <pivotable enabled="true" allow-rotate="true" allow-zoom="true" allow-pan="true">
+      <cube id="photo-cube" x="-190" y="-20" z="0" width="125" height="125" depth="125" fill="url(#metal)" stroke="#dbeafe"></cube>
 
-  <!-- Nested group transforms and a draggable pivotable assembly. -->
-  <group translate="0 -35 0" rotate="0 12 0">
-    <pivotable enabled="true" allow-rotate="true"
-               allow-zoom="true" allow-pan="true">
-
-      <!-- Polygon and animated mesh vertex positions. -->
-      <polygon points="-85,45,-65 85,45,-65 0,-95,-65"
-               fill="url(#metal)" stroke="#dbeafe" opacity="0.95">
-      </polygon>
-      <mesh vertices="-55 -25 55, 55 -25 55, 0 55 55, 0 -25 -55"
-            faces="0 1 2; 0 3 1; 1 3 2; 2 3 0"
-            fill="#a78bfa" stroke="#ddd6fe">
-        <animate attribute="vertices"
-          from="-55 -25 55, 55 -25 55, 0 55 55, 0 -25 -55"
-          to="-55 -25 55, 55 -25 55, 0 90 55, 0 -25 -55"
-          duration="3s" repeat="indefinite"
-          direction="alternate" easing="ease-in-out">
-        </animate>
-      </mesh>
-
-      <!-- Procedural primitives. -->
-      <cube x="-145" y="-15" z="0" width="58" height="58" depth="58"
-            fill="#0ea5e9" stroke="#bae6fd"></cube>
-      <sphere x="145" y="-15" z="0" radius="38" segments="20"
-              fill="#38bdf8" stroke="#e0f2fe">
-        <animate attribute="radius" from="30" to="48" duration="2.5s"
-                 repeat="indefinite" direction="alternate"
-                 easing="ease-in-out"></animate>
-        <animate attribute="fill" from="#38bdf8" to="#f43f5e"
-                 duration="2.5s" repeat="indefinite"
-                 direction="alternate" easing="ease-in-out"></animate>
+      <sphere id="photo-sphere" x="0" y="-20" z="0" radius="78" segments="24" fill="#8b5cf6" stroke="#ddd6fe">
+        <animate attribute="radius" from="68" to="84" duration="3s" repeat="indefinite" direction="alternate" easing="ease-in-out"></animate>
       </sphere>
-      <cylinder x="-145" y="75" z="0" radius="25" height="70"
-                segments="24" fill="#14b8a6"></cylinder>
-      <cone x="145" y="75" z="0" radius="30" height="75"
-            segments="24" fill="#f59e0b"></cone>
-      <torus x="0" y="-125" z="0" major-radius="54" minor-radius="12"
-             segments="36" tube-segments="12" fill="#c084fc"></torus>
 
-      <!-- Extrusion from a 2D outline, including bevel. -->
-      <extrude x="0" y="75" z="0" depth="32" bevel="6"
-               bevel-segments="4" fill="#22c55e" stroke="#bbf7d0">
-        <shape points="-32,-20 32,-20 42,0 0,32 -42,0"></shape>
+      <!-- A custom mesh can also receive an image on selected faces. -->
+      <mesh id="photo-mesh" vertices="115 -85 0, 265 -85 0, 190 65 0, 190 -10 110" faces="0 1 3; 1 2 3; 2 0 3; 0 2 1" fill="#14b8a6" stroke="#ccfbf1"></mesh>
+
+      <cylinder x="-190" y="130" z="0" radius="48" height="90" segments="24" fill="#f59e0b"></cylinder>
+      <torus x="0" y="140" z="0" major-radius="65" minor-radius="18" segments="32" tube-segments="12" fill="#c084fc"></torus>
+      <extrude x="190" y="125" z="0" depth="45" bevel="6" fill="#22c55e" stroke="#bbf7d0">
+        <shape points="-55,-40 55,-40 65,0 0,55 -65,0"></shape>
       </extrude>
-
-      <!-- 3D polyline and supported straight-segment path commands. -->
-      <polyline points="-190,-150,-30 -120,-175,20 -45,-150,45 30,-175,20"
-                fill="none" stroke="#fbbf24" stroke-width="3"></polyline>
-      <path d="M 45,-155,0 L 105,-185,0 H 155 V -130 Z"
-            z="25" fill="#ec4899" stroke="#fbcfe8" opacity="0.85">
-      </path>
-
-      <!-- 3D text label. -->
-      <text3d x="0" y="165" z="15" size="19"
-              fill="#f8fafc" anchor="middle">S3DVG primitives</text3d>
+      <text3d x="0" y="255" z="0" size="20" fill="#f8fafc">S3DVG — textured geometry</text3d>
     </pivotable>
-  </group>
 
-  <!-- Wireframe mode can be applied to a region. -->
-  <wireframe stroke="#e2e8f0" opacity="0.7" back-dash="4 3">
-    <sphere x="-190" y="-145" z="-80" radius="24"
-            segments="12" fill="#ffffff"></sphere>
-  </wireframe>
+    <wireframe stroke="#e2e8f0" opacity="0.6" back-dash="4 3">
+      <sphere x="-310" y="-145" z="-90" radius="25" segments="12" fill="#fff"></sphere>
+    </wireframe>
+  </s3d-vg>
 
-  <!-- Filter application is supported on rendered polygonal faces. -->
-  <polygon points="175,-145,-70 215,-145,-70 195,-105,-70"
-           fill="url(#glow)" stroke="#fed7aa" filter="url(#soft-shadow)">
-  </polygon>
-
-</s3d-vg>
-
-<!-- JavaScript export example (run after the custom element has rendered):
-const scene = document.querySelector("s3d-vg");
-const svgMarkup = scene.toSVG();
-console.log(svgMarkup);
--->
+  <!-- Supported side values: front, back, left, right, top, bottom, all.
+       fit values: cover, contain, stretch. opacity ranges from 0 to 1.
+       Set target to the id of a cube, sphere, cylinder, cone, torus,
+       extrude, polygon, path, or mesh. -->
+</main>
+</body>
+</html>

@@ -589,7 +589,8 @@ class S3DVG extends HTMLElement {
           chain,
           culling:source?.closest("culling")||this.querySelector(":scope > culling"),
           wireframe:source?.closest("wireframe")||this.querySelector(":scope > wireframe"),
-          material:source?.closest("material")||this.querySelector(":scope > material")
+          material:source?.closest("material")||this.querySelector(":scope > material"),
+          outlines:source?.closest("outlines")||this.querySelector(":scope > outlines")
         };
         if(source)faceContextBySource.set(source,faceContext);
       }
@@ -646,12 +647,13 @@ class S3DVG extends HTMLElement {
       }
       const intensity=shading==="unlit"?1:clamp(lit,.12,1.35);
       const isWireframe=!!wireframe;
+      const outlinesEnabled=faceContext.outlines?.getAttribute("enabled")==="true";
       debugStats.visible++;
       if(texture)debugStats.textured++;
       objects.push({
         vertices:world,
         fill:isWireframe?"none":colorWithLight(fill,intensity),
-        stroke:isWireframe?(wireframe.getAttribute("stroke")||"#94a3b8"):stroke,
+        stroke:isWireframe?(wireframe.getAttribute("stroke")||"#94a3b8"):(outlinesEnabled?stroke:"none"),
         dash:isWireframe&&facing<=0?(wireframe.getAttribute("back-dash")||"4 3"):null,
         opacity:isWireframe?num(wireframe,"opacity",opacity):opacity,
         depth:(center.x-this.camera.x)*toCamera.x+(center.y-this.camera.y)*toCamera.y+(center.z-this.camera.z)*toCamera.z,owner,filter:source?.getAttribute("filter")||null,texture:(isWireframe&&facing<=0)?null:texture

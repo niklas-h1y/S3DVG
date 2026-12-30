@@ -303,7 +303,10 @@ class S3DVG extends HTMLElement {
   }
   _cameraFromMarkup() {
     const c=this.querySelector("camera");
-    if(!c)return;
+    if(!c){
+      this.camera={x:0,y:0,z:420,fov:45,projection:"perspective"};
+      return;
+    }
     this.camera.x=num(c,"x",0); this.camera.y=num(c,"y",0);
     this.camera.z=num(c,"z",420); this.camera.fov=num(c,"fov",45);
     this.camera.projection=c.getAttribute("projection")||"perspective";

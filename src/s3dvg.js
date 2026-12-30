@@ -1,0 +1,192 @@
+/**
+ * S3DVG — Scalable 3D Vector Graphics
+ * A dependency-free, declarative 3D-to-SVG renderer.
+ * v0.1.0 — core renderer, polygon/cube primitives and orbit controls.
+ */
+const NS = "http://www.w3.org/2000/svg";
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rad = d => d * Math.PI / 180;
+
+function rotate(p, rx, ry, rz) {
+  let {x, y, z} = p;
+  let c = Math.cos(rx), s = Math.sin(rx);
+  [y, z] = [y*c-z*s, y*s+z*c];
+  c = Math.cos(ry); s = Math.sin(ry);
+  [x, z] = [x*c+z*s, -x*s+z*c];
+  c = Math.cos(rz); s = Math.sin(rz);
+  [x, y] = [x*c-y*s, x*s+y*c];
+  return {x, y, z};
+}
+function sub(a,b) { return {x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}; }
+function cross(a,b) { return {x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x}; }
+function normalize(v) { const n=Math.hypot(v.x,v.y,v.z)||1; return {x:v.x/n,y:v.y/n,z:v.z/n}; }
+function el(name, attrs={}) {
+  const node=document.createElementNS(NS,name);
+  for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,String(v));
+  return node;
+}
+function num(node, name, fallback=0) {
+  const raw=node.getAttribute(name);
+  if(raw===null || raw.trim()==="") return fallback;
+  const v=Number(raw);
+  return Number.isFinite(v) ? v : fallback;
+}
+function colorWithLight(color, intensity) {
+  const hex=(color||"#8b5cf6").replace("#","");
+  if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(hex)) return color||"#8b5cf6";
+  const full=hex.length===3 ? hex.split("").map(x=>x+x).join("") : hex;
+  const n=parseInt(full,16), r=(n>>16)&255, g=(n>>8)&255, b=n&255;
+  const f=v=>Math.round(clamp(v*intensity,0,255));
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
+}
+
+class S3DVG extends HTMLElement {
+  static get observedAttributes() { return ["width","height","background","controls"]; }
+  constructor() {
+    super();
+    this.attachShadow({mode:"open"});
+    this.camera={x:0,y:0,z:420,fov:45,projection:"perspective"};
+    this.rotation={x:rad(-18),y:rad(28),z:0};
+    this.drag=null;
+    this.svg=null;
+    this._frame=0;
+  }
+  connectedCallback() {
+    this._build();
+    this._cameraFromMarkup();
+    this.render();
+  }
+  attributeChangedCallback() { if(this.isConnected){this._build();this.render();} }
+  _build() {
+    const width=Math.max(1,num(this,"width",700));
+    const height=Math.max(1,num(this,"height",500));
+    this.shadowRoot.innerHTML=`
+      <style>
+        :host{display:inline-block;max-width:100%;font:14px system-ui,sans-serif}
+        svg{display:block;width:100%;height:auto;touch-action:none;background:var(--s3dvg-bg,transparent);border-radius:8px}
+        svg:focus{outline:2px solid #60a5fa;outline-offset:3px}
+      </style>`;
+    this.svg=el("svg",{viewBox:`0 0 ${width} ${height}`,role:"img",tabindex:"0","aria-label":"Interactive 3D scene"});
+    this.svg.style.background=this.getAttribute("background")||"transparent";
+    this.shadowRoot.append(this.svg);
+    if(this.getAttribute("controls")==="orbit") this._bindControls();
+  }
+  _bindControls() {
+    this.svg.addEventListener("pointerdown",e=>{
+      this.drag={x:e.clientX,y:e.clientY};
+      this.svg.setPointerCapture(e.pointerId);
+    });
+    this.svg.addEventListener("pointermove",e=>{
+      if(!this.drag)return;
+      const dx=e.clientX-this.drag.x, dy=e.clientY-this.drag.y;
+      this.drag={x:e.clientX,y:e.clientY};
+      this.rotation.y+=dx*.008;
+      this.rotation.x=clamp(this.rotation.x+dy*.008,-Math.PI/2,Math.PI/2);
+      this.render();
+    });
+    const end=()=>{this.drag=null;};
+    this.svg.addEventListener("pointerup",end);
+    this.svg.addEventListener("pointercancel",end);
+    this.svg.addEventListener("wheel",e=>{
+      e.preventDefault();
+      this.camera.z=clamp(this.camera.z+e.deltaY*.6,80,2000);
+      this.render();
+    },{passive:false});
+  }
+  _cameraFromMarkup() {
+    const c=this.querySelector("camera");
+    if(!c)return;
+    this.camera.x=num(c,"x",0); this.camera.y=num(c,"y",0);
+    this.camera.z=num(c,"z",420); this.camera.fov=num(c,"fov",45);
+    this.camera.projection=c.getAttribute("projection")||"perspective";
+  }
+  _scene() {
+    const objects=[];
+    const ambient=[...this.querySelectorAll("light[type='ambient']")]
+      .reduce((s,l)=>s+num(l,"intensity",.25),0);
+    const directional=[...this.querySelectorAll("light[type='directional']")];
+    const lights=directional.length?directional:[{getAttribute:()=>null,hasAttribute:()=>false}];
+    const lightData=lights.map(l=>({
+      dir:normalize({x:num(l,"x",-1),y:num(l,"y",-1),z:num(l,"z",1)}),
+      intensity:num(l,"intensity",.8)
+    }));
+    const pushFace=(vertices,fill,stroke,opacity=1)=>{
+      if(vertices.length<3)return;
+      const world=vertices.map(p=>rotate(p,this.rotation.x,this.rotation.y,this.rotation.z));
+      const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));
+      const center=world.reduce((a,p)=>({x:a.x+p.x/vertices.length,y:a.y+p.y/vertices.length,z:a.z+p.z/vertices.length}),{x:0,y:0,z:0});
+      const toCamera=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
+      if(n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z<=0)return;
+      let lit=ambient;
+      for(const l of lightData) lit+=Math.max(0,n.x*l.dir.x+n.y*l.dir.y+n.z*l.dir.z)*l.intensity;
+      objects.push({vertices:world,fill:colorWithLight(fill,clamp(lit,.12,1.35)),stroke,opacity,depth:center.z});
+    };
+    this.querySelectorAll("polygon").forEach(node=>{
+      const raw=(node.getAttribute("points")||"").trim().split(/\s+/).map(s=>s.split(",").map(Number));
+      const pts=raw.filter(p=>p.length>=3&&p.every(Number.isFinite)).map(([x,y,z])=>({x,y,z}));
+      pushFace(pts,node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1));
+    });
+    this.querySelectorAll("cube").forEach(node=>{
+      const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
+      const w=num(node,"width",100)/2,h=num(node,"height",100)/2,d=num(node,"depth",100)/2;
+      const v=[[-w,-h,-d],[w,-h,-d],[w,h,-d],[-w,h,-d],[-w,-h,d],[w,-h,d],[w,h,d],[-w,h,d]]
+        .map(([a,b,c])=>({x:x+a,y:y+b,z:z+c}));
+      const faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]];
+      faces.forEach(f=>pushFace(f.map(i=>v[i]),node.getAttribute("fill")||"#3b82f6",node.getAttribute("stroke")||"#172554",num(node,"opacity",1)));
+    });
+    this.querySelectorAll("sphere").forEach(node=>{
+      const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
+      const r=num(node,"radius",50),segments=Math.round(clamp(num(node,"segments",16),6,64));
+      const rings=Math.max(4,Math.floor(segments/2));
+      const fill=node.getAttribute("fill")||"#8b5cf6",stroke=node.getAttribute("stroke")||"none",opacity=num(node,"opacity",1);
+      const point=(u,v)=>({x:x+r*Math.sin(v)*Math.cos(u),y:y+r*Math.cos(v),z:z+r*Math.sin(v)*Math.sin(u)});
+      for(let j=0;j<rings;j++) for(let i=0;i<segments;i++){
+        const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments;
+        const v0=j*Math.PI/rings,v1=(j+1)*Math.PI/rings;
+        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity);
+      }
+    });
+    this.querySelectorAll("cylinder").forEach(node=>{
+      const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
+      const r=num(node,"radius",35),h=num(node,"height",100),segments=Math.round(clamp(num(node,"segments",20),6,64));
+      const fill=node.getAttribute("fill")||"#14b8a6",stroke=node.getAttribute("stroke")||"none",opacity=num(node,"opacity",1);
+      const bottom=[],top=[];
+      for(let i=0;i<segments;i++){
+        const a=i*2*Math.PI/segments;
+        bottom.push({x:x+r*Math.cos(a),y:y+h/2,z:z+r*Math.sin(a)});
+        top.push({x:x+r*Math.cos(a),y:y-h/2,z:z+r*Math.sin(a)});
+      }
+      for(let i=0;i<segments;i++){
+        const next=(i+1)%segments;
+        pushFace([bottom[i],bottom[next],top[next],top[i]],fill,stroke,opacity);
+      }
+      pushFace([...bottom].reverse(),fill,stroke,opacity);
+      pushFace(top,fill,stroke,opacity);
+    });
+    return objects;
+  }
+  _project(p,w,h) {
+    const x=p.x-this.camera.x, y=p.y-this.camera.y, z=this.camera.z-p.z;
+    if(z<=1)return null;
+    if(this.camera.projection==="orthographic")return {x:w/2+x,y:h/2+y};
+    const focal=(h/2)/Math.tan(rad(this.camera.fov)/2);
+    return {x:w/2+x*focal/z,y:h/2+y*focal/z};
+  }
+  render() {
+    if(!this.svg)return;
+    const vb=this.svg.viewBox.baseVal,w=vb.width,h=vb.height;
+    this.svg.replaceChildren();
+    const faces=this._scene().sort((a,b)=>a.depth-b.depth);
+    for(const face of faces){
+      const pts=face.vertices.map(p=>this._project(p,w,h));
+      if(pts.some(p=>!p))continue;
+      this.svg.append(el("polygon",{
+        points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),
+        fill:face.fill,stroke:face.stroke,"stroke-width":1.2,"stroke-linejoin":"round",opacity:face.opacity
+      }));
+    }
+    this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
+  }
+}
+if(!customElements.get("s3dvg")) customElements.define("s3dvg",S3DVG);
+export {S3DVG};

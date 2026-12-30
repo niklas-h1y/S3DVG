@@ -299,7 +299,9 @@ class S3DVG extends HTMLElement {
       const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));
       const center=world.reduce((a,p)=>({x:a.x+p.x/vertices.length,y:a.y+p.y/vertices.length,z:a.z+p.z/vertices.length}),{x:0,y:0,z:0});
       const toCamera=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
-      if(n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z<=0)return;
+      const culling=source?.closest("culling");
+      const cullingEnabled=culling ? culling.getAttribute("enabled")!=="false" : true;
+      if(cullingEnabled && n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z<=0)return;
       let lit=ambient;
       for(const l of lightData) lit+=Math.max(0,n.x*l.dir.x+n.y*l.dir.y+n.z*l.dir.z)*l.intensity;
       objects.push({vertices:world,fill:colorWithLight(fill,clamp(lit,.12,1.35)),stroke,opacity,depth:center.z,owner});

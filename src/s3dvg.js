@@ -657,7 +657,7 @@ class S3DVG extends HTMLElement {
       });
       const center=world.reduce((sum,p)=>({x:sum.x+p.x/world.length,y:sum.y+p.y/world.length,z:sum.z+p.z/world.length}),{x:0,y:0,z:0});
       const view=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
-      const depth=(center.x-this.camera.x)*-view.x+(center.y-this.camera.y)*-view.y+(center.z-this.camera.z)*-view.z;
+      const depth=(center.x-this.camera.x)*view.x+(center.y-this.camera.y)*view.y+(center.z-this.camera.z)*view.z;
       objects.push({isLine:true,vertices:world,stroke:node.getAttribute("stroke")||"#f472b6",strokeWidth:num(node,"stroke-width",2),opacity:num(node,"opacity",1),depth});
     });
     this.querySelectorAll("line, polyline").forEach(node=>{

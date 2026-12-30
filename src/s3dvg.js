@@ -68,11 +68,11 @@ class S3DVG extends HTMLElement {
     const height=Math.max(1,num(this,"height",500));
     this.shadowRoot.innerHTML=`
       <style>
-        :host{display:inline-block;max-width:100%;font:14px system-ui,sans-serif}
+        :host{display:block;width:100%;max-width:100%;font:14px system-ui,sans-serif}
         svg{display:block;width:100%;height:auto;touch-action:none;background:var(--s3dvg-bg,transparent);border-radius:8px}
         svg:focus{outline:2px solid #60a5fa;outline-offset:3px}
       </style>`;
-    this.svg=el("svg",{viewBox:`0 0 ${width} ${height}`,role:"img",tabindex:"0","aria-label":"Interactive 3D scene"});
+    this.svg=el("svg",{width,height,viewBox:`0 0 ${width} ${height}`,role:"img",tabindex:"0","aria-label":"Interactive 3D scene"});
     this.svg.style.background=this.getAttribute("background")||"transparent";
     this.shadowRoot.append(this.svg);
 

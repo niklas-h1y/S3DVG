@@ -209,8 +209,58 @@
 &lt;/s3d-vg&gt;</code></pre></div>
         <div class="card-foot"><span class="availability">Polygon outline · depth · drag to rotate</span><button type="button" class="copy">Copy markup</button></div>
       </article>
+      <article class="card">
+        <div class="card-top"><h3>07 · Beveled square</h3><span class="tag working">Live</span></div>
+        <p class="desc">Create a clean chamfer around a square extrusion with a single bevel segment.</p>
+        <div class="preview">
+          <s3d-vg width="640" height="360" background="#0b1423">
+            <light type="ambient" intensity=".32"></light>
+            <light type="directional" x="-1" y="-1" z="1" intensity=".9"></light>
+            <pivotable enabled="true">
+              <extrude depth="70" bevel="10" bevel-segments="1" fill="#60a5fa" stroke="#1e3a8a">
+                <shape points="-65,-65 65,-65 65,65 -65,65"></shape>
+              </extrude>
+            </pivotable>
+          </s3d-vg>
+          <div class="preview-note">Live preview · drag to inspect the chamfered edges</div>
+          <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
+        </div>
+        <div class="code-wrap"><pre><code>&lt;s3d-vg width="640" height="360"&gt;
+  &lt;pivotable enabled="true"&gt;
+    &lt;extrude depth="70" bevel="10" bevel-segments="1" fill="#60a5fa"&gt;
+      &lt;shape points="-65,-65 65,-65 65,65 -65,65"&gt;&lt;/shape&gt;
+    &lt;/extrude&gt;
+  &lt;/pivotable&gt;
+&lt;/s3d-vg&gt;</code></pre></div>
+        <div class="card-foot"><span class="availability">Square · bevel width · one segment</span><button type="button" class="copy">Copy markup</button></div>
+      </article>
+      <article class="card">
+        <div class="card-top"><h3>08 · Soft rounded square</h3><span class="tag working">Live</span></div>
+        <p class="desc">Use multiple bevel segments for a softer, rounded-square profile.</p>
+        <div class="preview">
+          <s3d-vg width="640" height="360" background="#0b1423">
+            <light type="ambient" intensity=".3"></light>
+            <light type="directional" x="-1" y="-1" z="1" intensity=".95"></light>
+            <pivotable enabled="true">
+              <extrude depth="70" bevel="18" bevel-segments="8" fill="#c084fc" stroke="#581c87">
+                <shape points="-65,-65 65,-65 65,65 -65,65"></shape>
+              </extrude>
+            </pivotable>
+          </s3d-vg>
+          <div class="preview-note">Live preview · drag to see the segmented bevel profile</div>
+          <div class="runtime-status" role="status">Waiting for renderer initialization…</div>
+        </div>
+        <div class="code-wrap"><pre><code>&lt;s3d-vg width="640" height="360"&gt;
+  &lt;pivotable enabled="true"&gt;
+    &lt;extrude depth="70" bevel="18" bevel-segments="8" fill="#c084fc"&gt;
+      &lt;shape points="-65,-65 65,-65 65,65 -65,65"&gt;&lt;/shape&gt;
+    &lt;/extrude&gt;
+  &lt;/pivotable&gt;
+&lt;/s3d-vg&gt;</code></pre></div>
+        <div class="card-foot"><span class="availability">Rounded square · 8 bevel segments</span><button type="button" class="copy">Copy markup</button></div>
+      </article>
       <article class="card planned-card">
-        <div class="card-top"><h3>07 · Paths & labels</h3><span class="tag planned">Planned</span></div>
+        <div class="card-top"><h3>09 · Paths & labels</h3><span class="tag planned">Planned</span></div>
         <p class="desc">2D vector paths and text positioned in 3D space.</p>
         <div class="concept-preview"><div><strong>Preview not implemented</strong>Paths and 3D text are still on the roadmap.</div></div>
         <div class="code-wrap"><pre><code>&lt;path d="M -70 0 L 0 -70 L 70 0 L 0 70 Z" z="10" fill="#f472b6"&gt;&lt;/path&gt;
@@ -218,7 +268,7 @@
         <div class="card-foot"><span class="availability">Concept only · not functional yet</span><button type="button" class="copy">Copy concept</button></div>
       </article>
       <article class="card planned-card">
-        <div class="card-top"><h3>08 · Animation</h3><span class="tag planned">Planned</span></div>
+        <div class="card-top"><h3>10 · Animation</h3><span class="tag planned">Planned</span></div>
         <p class="desc">Declarative motion for rotation, position, and other properties.</p>
         <div class="concept-preview"><div><strong>Preview not implemented</strong>Declarative animation is still on the roadmap.</div></div>
         <div class="code-wrap"><pre><code>&lt;cube width="100" height="100" depth="100" fill="#fbbf24"&gt;

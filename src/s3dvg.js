@@ -254,7 +254,7 @@ class S3DVG extends HTMLElement {
         const sideBack=offsetContour(0,-half+bevel);
         for(let i=0;i<raw.length;i++){
           const next=(i+1)%raw.length;
-          pushFace([back[i],back[next],front[next],front[i]],fill,stroke,opacity,owner,node);
+          pushFace([sideBack[i],sideBack[next],sideFront[next],sideFront[i]],fill,stroke,opacity,owner,node);
         }
         let previousFront=sideFront,previousBack=sideBack;
         for(let step=1;step<=segments;step++){

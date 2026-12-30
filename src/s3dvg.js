@@ -91,7 +91,6 @@ class S3DVG extends HTMLElement {
       this._bindDragging();
       this.render();
       this._startAnimations();
-      this._startAnimations();
     });
   }
   _build() {

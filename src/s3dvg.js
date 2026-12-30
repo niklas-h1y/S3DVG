@@ -79,7 +79,15 @@ class S3DVG extends HTMLElement {
   connectedCallback() {
     // Observe only light-DOM source markup; SVG output lives in the shadow root.
     this._observer=new MutationObserver(records=>{
-      if(records.length)this._scheduleRender();
+      if(!records.length)return;
+      const cameraChanged=records.some(record=>
+        record.target.nodeName?.toLowerCase()==="camera" ||
+        [...record.addedNodes,...record.removedNodes].some(node=>
+          node.nodeName?.toLowerCase()==="camera"
+        )
+      );
+      if(cameraChanged)this._cameraFromMarkup();
+      this._scheduleRender();
     });
     this._observer.observe(this,{subtree:true,childList:true,attributes:true,characterData:true});
     // Wait until the browser has completed the current parse/upgrade cycle.
@@ -108,6 +116,7 @@ class S3DVG extends HTMLElement {
     this._initFrame=requestAnimationFrame(() => {
       this._initFrame=0;
       if(!this.isConnected)return;
+      this._cameraFromMarkup();
       this._build();
       this._bindDragging();
       this.render();
@@ -237,16 +246,21 @@ class S3DVG extends HTMLElement {
     this.svg.addEventListener("keydown",e=>{
       const owner=this.querySelector('pivotable[enabled="true"]');
       const step=5;
-      if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","+","=","-","_"].includes(e.key)){
-        if(owner?.getAttribute("allow-rotate")!=="false"){
-          if(e.key==="ArrowLeft")owner?.setAttribute("rotate-y",num(owner,"rotate-y")-step);
-          else if(e.key==="ArrowRight")owner?.setAttribute("rotate-y",num(owner,"rotate-y")+step);
-          else if(e.key==="ArrowUp")owner?.setAttribute("rotate-x",num(owner,"rotate-x")-step);
-          else if(e.key==="ArrowDown")owner?.setAttribute("rotate-x",num(owner,"rotate-x")+step);
+      if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){
+        if(owner&&owner.getAttribute("allow-rotate")!=="false"){
+          if(e.key==="ArrowLeft")owner.setAttribute("rotate-y",num(owner,"rotate-y")-step);
+          else if(e.key==="ArrowRight")owner.setAttribute("rotate-y",num(owner,"rotate-y")+step);
+          else if(e.key==="ArrowUp")owner.setAttribute("rotate-x",num(owner,"rotate-x")-step);
+          else if(e.key==="ArrowDown")owner.setAttribute("rotate-x",num(owner,"rotate-x")+step);
+          this.render();
         }
-        else if(e.key==="+"||e.key==="=")this.camera.z=clamp(this.camera.z*.9,100,2400);
-        else this.camera.z=clamp(this.camera.z*1.1,100,2400);
-        this.render();
+        e.preventDefault();
+      } else if(["+","=","-","_"].includes(e.key)){
+        if(!owner||owner.getAttribute("allow-zoom")!=="false"){
+          const factor=(e.key==="+"||e.key==="=")?0.9:1.1;
+          this.camera.z=clamp(this.camera.z*factor,100,2400);
+          this.render();
+        }
         e.preventDefault();
       }
     });
@@ -337,7 +351,7 @@ class S3DVG extends HTMLElement {
       const center=world.reduce((a,p)=>({x:a.x+p.x/vertices.length,y:a.y+p.y/vertices.length,z:a.z+p.z/vertices.length}),{x:0,y:0,z:0});
       const toCamera=normalize({x:this.camera.x-center.x,y:this.camera.y-center.y,z:this.camera.z-center.z});
       const facing=n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z;
-      const culling=source?.closest("culling");
+      const culling=source?.closest("culling")||this.querySelector(":scope > culling");
       const cullingEnabled=culling ? culling.getAttribute("enabled")!=="false" : true;
       const wireframe=source?.closest("wireframe")||this.querySelector(":scope > wireframe");
       if(cullingEnabled&&facing<=0&&!wireframe)return;
@@ -528,6 +542,30 @@ class S3DVG extends HTMLElement {
         pushFace([...back].reverse(),fill,stroke,opacity,owner,node);
       }
     });
+    this.querySelectorAll("text3d").forEach(node=>{
+      let p={x:num(node,"x"),y:num(node,"y"),z:num(node,"z")};
+      const chain=[];
+      for(let parent=node;parent&&parent!==this;parent=parent.parentElement){
+        if(parent.matches("pivotable, group"))chain.unshift(parent);
+      }
+      for(const parent of chain){
+        const pivot=parent.tagName.toLowerCase()==="pivotable";
+        const r=pivot
+          ?[num(parent,"rotate-x"),num(parent,"rotate-y"),num(parent,"rotate-z")]
+          :(parent.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+        const t=pivot
+          ?[num(parent,"x"),num(parent,"y"),num(parent,"z")]
+          :(parent.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+        p=rotate(p,rad(r[0]||0),rad(r[1]||0),rad(r[2]||0));
+        p={x:p.x+(t[0]||0),y:p.y+(t[1]||0),z:p.z+(t[2]||0)};
+      }
+      p=rotate(p,this.rotation.x,this.rotation.y,this.rotation.z);
+      objects.push({
+        isText:true,point:p,text:node.textContent.trim(),
+        size:num(node,"size",24),fill:node.getAttribute("fill")||"#ffffff",
+        anchor:node.getAttribute("anchor")||"middle",depth:p.z
+      });
+    });
     return objects;
   }
   _project(p,w,h) {
@@ -543,38 +581,33 @@ class S3DVG extends HTMLElement {
     this.svg.replaceChildren();
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
     this._dragOwners=[];
-    for(const face of faces){
-      const pts=face.vertices.map(p=>this._project(p,w,h));
+    for(const item of faces){
+      if(item.isText){
+        const screen=this._project(item.point,w,h);
+        if(!screen)continue;
+        const label=el("text",{
+          x:screen.x,y:screen.y,fill:item.fill,"font-size":item.size,
+          "text-anchor":item.anchor,"dominant-baseline":"middle","pointer-events":"none"
+        });
+        label.textContent=item.text;
+        this.svg.append(label);
+        continue;
+      }
+      const pts=item.vertices.map(p=>this._project(p,w,h));
       if(pts.some(p=>!p))continue;
       const attrs={
         points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),
-        fill:face.fill,stroke:face.stroke==="seamless"?face.fill:face.stroke,
-        "stroke-width":face.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:face.opacity
+        fill:item.fill,stroke:item.stroke==="seamless"?item.fill:item.stroke,
+        "stroke-width":item.stroke==="seamless"?.8:1.2,"stroke-linejoin":"round",opacity:item.opacity
       };
-      if(face.dash)attrs["stroke-dasharray"]=face.dash;
-      if(face.owner && face.owner.getAttribute("enabled")==="true") {
-        const index=this._dragOwners.push(face.owner)-1;
+      if(item.dash)attrs["stroke-dasharray"]=item.dash;
+      if(item.owner&&item.owner.getAttribute("enabled")==="true"){
+        const index=this._dragOwners.push(item.owner)-1;
         attrs["data-drag-index"]=index;
         attrs.style="cursor:grab";
       }
       this.svg.append(el("polygon",attrs));
     }
-    this.querySelectorAll("text3d").forEach(node=>{
-      const size=num(node,"size",24),fill=node.getAttribute("fill")||"#ffffff";
-      let p={x:num(node,"x"),y:num(node,"y"),z:num(node,"z")};
-      const chain=[];
-      for(let parent=node;parent&&parent!==this;parent=parent.parentElement)if(parent.matches("pivotable, group"))chain.unshift(parent);
-      for(const parent of chain){
-        const pivot=parent.tagName.toLowerCase()==="pivotable";
-        const r=pivot?[num(parent,"rotate-x"),num(parent,"rotate-y"),num(parent,"rotate-z")]:(parent.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
-        const t=pivot?[num(parent,"x"),num(parent,"y"),num(parent,"z")]:(parent.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
-        p=rotate(p,rad(r[0]||0),rad(r[1]||0),rad(r[2]||0));p={x:p.x+(t[0]||0),y:p.y+(t[1]||0),z:p.z+(t[2]||0)};
-      }
-      p=rotate(p,this.rotation.x,this.rotation.y,this.rotation.z);
-      const screen=this._project(p,w,h);if(!screen)return;
-      const label=el("text",{x:screen.x,y:screen.y,fill,"font-size":size,"text-anchor":node.getAttribute("anchor")||"middle","dominant-baseline":"middle","pointer-events":"none"});
-      label.textContent=node.textContent.trim();this.svg.append(label);
-    });
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }
 }

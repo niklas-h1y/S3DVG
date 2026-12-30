@@ -354,6 +354,7 @@ class S3DVG extends HTMLElement {
       }
       this._activeOwner=null;
       this.svg.style.cursor="";
+      this.render();
     };
     this.svg.addEventListener("pointerup",end);
     this.svg.addEventListener("pointercancel",end);
@@ -671,8 +672,10 @@ class S3DVG extends HTMLElement {
           this._diag("warn","Invalid s3d-math surface ranges or steps",{xRange:node.getAttribute("x-range"),zRange:node.getAttribute("z-range"),steps:node.getAttribute("steps")});
           return;
         }
-        const xSteps=Math.round(clamp(stepValues[0],2,240));
-        const zSteps=Math.round(clamp(stepValues[1]??stepValues[0],2,240));
+        const dragging=this.drag!==null||this._gesture!==null;
+        const detailScale=dragging?2:1;
+        const xSteps=Math.max(2,Math.round(clamp(stepValues[0],2,240)/detailScale));
+        const zSteps=Math.max(2,Math.round(clamp(stepValues[1]??stepValues[0],2,240)/detailScale));
         const expression=node.getAttribute("y")||"0";
         const signature=JSON.stringify([expression,xRange,zRange,xSteps,zSteps]);
         this._mathGeometryCache??=new WeakMap();

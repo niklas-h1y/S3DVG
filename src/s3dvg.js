@@ -472,6 +472,9 @@ class S3DVG extends HTMLElement {
       .map((image,index)=>[(image.getAttribute("target")||"").trim().replace(/^#/,""),{image,index}])
       .filter(([target])=>target!==""));
     const textureShapeIds=new WeakMap();
+    const textureNodeBySource=new WeakMap();
+    const meshTextureBounds=new WeakMap();
+    const imageIndexByNode=new WeakMap(imageNodes.map((node,index)=>[node,index]));
     let nextTextureShapeId=0;
     const ambient=[...this.querySelectorAll("light[type='ambient']")]
       .reduce((s,l)=>s+num(l,"intensity",.25),0);
@@ -485,26 +488,42 @@ class S3DVG extends HTMLElement {
       if(!Array.isArray(vertices)||vertices.length<3||vertices.some(p=>!isVector3(p)))return;
       debugStats.tested++;
       const localNormal=normalize(cross(sub(vertices[1],vertices[0]),sub(vertices[2],vertices[0])));
-      const sourceId=source?.getAttribute?.("id")||"";
-      const imageMatch=imageTexturesEnabled&&source
-        ?(imageNodeByTarget.get(sourceId)||null)
-        :null;
-      const imageNode=imageMatch?.image||(imageTexturesEnabled?source?.querySelector?.(":scope > s3d-image"):null);
-      const imageSide=(imageNode?.getAttribute("side")||"all").toLowerCase();
-      const shapeType=(source?.localName||source?.tagName||"").toLowerCase();
-      const dominantTextureSide=imageTexturesEnabled?[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0]:null;
+      let textureInfo=source?textureNodeBySource.get(source):null;
+      if(!textureInfo){
+        const sourceId=source?.getAttribute?.("id")||"";
+        const imageMatch=imageTexturesEnabled&&source
+          ?(imageNodeByTarget.get(sourceId)||null)
+          :null;
+        const imageNode=imageMatch?.image||(imageTexturesEnabled?source?.querySelector?.(":scope > s3d-image"):null);
+        textureInfo={
+          imageNode,
+          imageNodeIndex:imageMatch?.index??(imageNode?(imageIndexByNode.get(imageNode)??-1):-1),
+          imageSide:(imageNode?.getAttribute("side")||"all").toLowerCase(),
+          imageSrc:imageNode?.getAttribute("src")?.trim()||"",
+          fit:imageNode?.getAttribute("fit")||"cover",
+          textureOpacity:imageNode?num(imageNode,"opacity",1):1,
+          shapeType:(source?.localName||source?.tagName||"").toLowerCase()
+        };
+        if(source)textureNodeBySource.set(source,textureInfo);
+      }
+      const {imageNode,imageNodeIndex,imageSide,imageSrc,fit,textureOpacity,shapeType}=textureInfo;
+      let dominantTextureSide=null;
+      if(imageTexturesEnabled){
+        const ax=Math.abs(localNormal.x),ay=Math.abs(localNormal.y),az=Math.abs(localNormal.z);
+        if(az>=ax&&az>=ay)dominantTextureSide=localNormal.z>=0?"front":"back";
+        else if(ax>=ay)dominantTextureSide=localNormal.x>=0?"right":"left";
+        else dominantTextureSide=localNormal.y>=0?"top":"bottom";
+      }
       // A sphere is one continuous curved surface, not six planar sides.
       // Keep all of its visible triangles in one projected texture group.
       const textureSide=shapeType==="sphere"&&imageSide==="all"?"all":dominantTextureSide;
-      const imageSrc=imageNode?.getAttribute("src")?.trim()||"";
-      const imageNodeIndex=imageMatch?.index??(imageNode?imageNodes.indexOf(imageNode):-1);
       let textureShapeId="";
       if(source&&imageNode){
         if(!textureShapeIds.has(source))textureShapeIds.set(source,nextTextureShapeId++);
         textureShapeId=textureShapeIds.get(source);
       }
       const texture=imageNode&&imageSrc&&imageNodeIndex>=0&&(imageSide==="all"||imageSide===textureSide)
-        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1),shapeType,groupKey:`${imageNodeIndex}:${textureShapeId}:${textureSide}`,side:textureSide}
+        ?{src:imageSrc,fit,opacity:textureOpacity,shapeType,groupKey:`${imageNodeIndex}:${textureShapeId}:${textureSide}`,side:textureSide}
         :null;
       if(texture&&shapeType==="sphere"){
         const sx=num(source,"x"),sy=num(source,"y"),sz=num(source,"z"),radius=Math.max(1,num(source,"radius",50));
@@ -517,13 +536,22 @@ class S3DVG extends HTMLElement {
       } else if(texture&&shapeType==="mesh"){
         // Project each mesh face onto its dominant local plane, using the
         // complete mesh bounds so the texture stays anchored in object space.
-        const meshVertices=parseTriples(source.getAttribute("vertices")||"").map(([x,y,z])=>({x,y,z}));
+        let bounds=meshTextureBounds.get(source);
+        if(!bounds){
+          const meshVertices=parseTriples(source.getAttribute("vertices")||"");
+          bounds={x:[Infinity,-Infinity],y:[Infinity,-Infinity],z:[Infinity,-Infinity]};
+          for(const [x,y,z] of meshVertices){
+            if(x<bounds.x[0])bounds.x[0]=x;if(x>bounds.x[1])bounds.x[1]=x;
+            if(y<bounds.y[0])bounds.y[0]=y;if(y>bounds.y[1])bounds.y[1]=y;
+            if(z<bounds.z[0])bounds.z[0]=z;if(z>bounds.z[1])bounds.z[1]=z;
+          }
+          meshTextureBounds.set(source,bounds);
+        }
         const axis=Math.abs(localNormal.z)>=Math.abs(localNormal.x)&&Math.abs(localNormal.z)>=Math.abs(localNormal.y)
           ?["x","y"]
           :Math.abs(localNormal.x)>=Math.abs(localNormal.y)?["z","y"]:["x","z"];
-        const values=meshVertices.map(p=>[p[axis[0]],p[axis[1]]]);
-        const minA=Math.min(...values.map(p=>p[0])),maxA=Math.max(...values.map(p=>p[0]));
-        const minB=Math.min(...values.map(p=>p[1])),maxB=Math.max(...values.map(p=>p[1]));
+        const minA=bounds[axis[0]][0],maxA=bounds[axis[0]][1];
+        const minB=bounds[axis[1]][0],maxB=bounds[axis[1]][1];
         const rangeA=Math.max(1e-8,maxA-minA),rangeB=Math.max(1e-8,maxB-minB);
         texture.uv=vertices.map(p=>({u:(p[axis[0]]-minA)/rangeA,v:1-(p[axis[1]]-minB)/rangeB}));
       } else if(texture&&shapeType==="cube"&&vertices.length===4){

@@ -870,7 +870,7 @@ class S3DVG extends HTMLElement {
       const pattern=isFaceMappedShape
         ?el("pattern",{id:patternId,patternUnits:"objectBoundingBox",patternContentUnits:"objectBoundingBox",x:0,y:0,width:1,height:1})
         :el("pattern",{id:patternId,patternUnits:"userSpaceOnUse",patternContentUnits:"userSpaceOnUse",x,y,width:bw,height:bh});
-      const image=isCube
+      const image=isFaceMappedShape
         ?el("image",{x:0,y:0,width:1,height:1,opacity:group.opacity,preserveAspectRatio})
         :el("image",{x:tx,y:ty,width:iw*sx,height:ih*sy,opacity:group.opacity,preserveAspectRatio:"none"});
       image.setAttribute("href",group.src);

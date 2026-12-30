@@ -21,7 +21,7 @@
     p { margin: 0; color: #aab8cf; }
     s3d-vg { display: block; width: 100%; margin-top: 16px; }
   </style>
-  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@604571ca146f86c9fb52c28bc9e832aaa8c524fe/src/s3dvg.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/niklas-h1y/S3DVG@8226924201b13be92f326cbf644447c54a9b437e/src/s3dvg.js"></script>
 </head>
 <body>
 <main>

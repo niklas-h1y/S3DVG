@@ -1,7 +1,7 @@
 /**
  * S3DVG — Scalable 3D Vector Graphics
  * A dependency-free, declarative 3D-to-SVG renderer.
- * v0.1.0 — core renderer, polygon/cube primitives and orbit controls.
+ * v0.2.0 — core renderer, primitives and declarative draggable objects.
  */
 const NS = "http://www.w3.org/2000/svg";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -41,19 +41,20 @@ function colorWithLight(color, intensity) {
 }
 
 class S3DVG extends HTMLElement {
-  static get observedAttributes() { return ["width","height","background","controls"]; }
+  static get observedAttributes() { return ["width","height","background"]; }
   constructor() {
     super();
     this.attachShadow({mode:"open"});
     this.camera={x:0,y:0,z:420,fov:45,projection:"perspective"};
     this.rotation={x:rad(-18),y:rad(28),z:0};
     this.drag=null;
+    this._dragOwners=[];
     this.svg=null;
     this._frame=0;
   }
   connectedCallback() {
     this._build();
-    this._cameraFromMarkup();
+    this._bindDragging();
     this.render();
   }
   attributeChangedCallback() { if(this.isConnected){this._build();this.render();} }
@@ -69,29 +70,32 @@ class S3DVG extends HTMLElement {
     this.svg=el("svg",{viewBox:`0 0 ${width} ${height}`,role:"img",tabindex:"0","aria-label":"Interactive 3D scene"});
     this.svg.style.background=this.getAttribute("background")||"transparent";
     this.shadowRoot.append(this.svg);
-    if(this.getAttribute("controls")==="orbit") this._bindControls();
+
   }
-  _bindControls() {
+  _bindDragging() {
     this.svg.addEventListener("pointerdown",e=>{
-      this.drag={x:e.clientX,y:e.clientY};
+      const face=e.target.closest("[data-drag-index]");
+      if(!face)return;
+      const owner=this._dragOwners[Number(face.getAttribute("data-drag-index"))];
+      if(!owner || owner.getAttribute("enabled")!=="true")return;
+      const rect=this.svg.getBoundingClientRect();
+      const vb=this.svg.viewBox.baseVal;
+      const scaleX=vb.width/rect.width, scaleY=vb.height/rect.height;
+      this.drag={owner,x:e.clientX,y:e.clientY,scaleX,scaleY,pointerId:e.pointerId};
       this.svg.setPointerCapture(e.pointerId);
+      e.preventDefault();
     });
     this.svg.addEventListener("pointermove",e=>{
       if(!this.drag)return;
-      const dx=e.clientX-this.drag.x, dy=e.clientY-this.drag.y;
-      this.drag={x:e.clientX,y:e.clientY};
-      this.rotation.y+=dx*.008;
-      this.rotation.x=clamp(this.rotation.x+dy*.008,-Math.PI/2,Math.PI/2);
+      const d=this.drag, dx=(e.clientX-d.x)*d.scaleX, dy=(e.clientY-d.y)*d.scaleY;
+      d.x=e.clientX; d.y=e.clientY;
+      d.owner.setAttribute("x",num(d.owner,"x")+dx);
+      d.owner.setAttribute("y",num(d.owner,"y")+dy);
       this.render();
     });
     const end=()=>{this.drag=null;};
     this.svg.addEventListener("pointerup",end);
     this.svg.addEventListener("pointercancel",end);
-    this.svg.addEventListener("wheel",e=>{
-      e.preventDefault();
-      this.camera.z=clamp(this.camera.z+e.deltaY*.6,80,2000);
-      this.render();
-    },{passive:false});
   }
   _cameraFromMarkup() {
     const c=this.querySelector("camera");
@@ -110,8 +114,12 @@ class S3DVG extends HTMLElement {
       dir:normalize({x:num(l,"x",-1),y:num(l,"y",-1),z:num(l,"z",1)}),
       intensity:num(l,"intensity",.8)
     }));
-    const pushFace=(vertices,fill,stroke,opacity=1)=>{
+    const pushFace=(vertices,fill,stroke,opacity=1,owner=null)=>{
       if(vertices.length<3)return;
+      if(owner) {
+        const ox=num(owner,"x"), oy=num(owner,"y"), oz=num(owner,"z");
+        vertices=vertices.map(p=>({x:p.x+ox,y:p.y+oy,z:p.z+oz}));
+      }
       const world=vertices.map(p=>rotate(p,this.rotation.x,this.rotation.y,this.rotation.z));
       const n=normalize(cross(sub(world[1],world[0]),sub(world[2],world[0])));
       const center=world.reduce((a,p)=>({x:a.x+p.x/vertices.length,y:a.y+p.y/vertices.length,z:a.z+p.z/vertices.length}),{x:0,y:0,z:0});
@@ -119,12 +127,12 @@ class S3DVG extends HTMLElement {
       if(n.x*toCamera.x+n.y*toCamera.y+n.z*toCamera.z<=0)return;
       let lit=ambient;
       for(const l of lightData) lit+=Math.max(0,n.x*l.dir.x+n.y*l.dir.y+n.z*l.dir.z)*l.intensity;
-      objects.push({vertices:world,fill:colorWithLight(fill,clamp(lit,.12,1.35)),stroke,opacity,depth:center.z});
+      objects.push({vertices:world,fill:colorWithLight(fill,clamp(lit,.12,1.35)),stroke,opacity,depth:center.z,owner});
     };
     this.querySelectorAll("polygon").forEach(node=>{
       const raw=(node.getAttribute("points")||"").trim().split(/\s+/).map(s=>s.split(",").map(Number));
       const pts=raw.filter(p=>p.length>=3&&p.every(Number.isFinite)).map(([x,y,z])=>({x,y,z}));
-      pushFace(pts,node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1));
+      pushFace(pts,node.getAttribute("fill")||"#8b5cf6",node.getAttribute("stroke")||"none",num(node,"opacity",1),node.closest("draggable"));
     });
     this.querySelectorAll("cube").forEach(node=>{
       const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
@@ -132,7 +140,7 @@ class S3DVG extends HTMLElement {
       const v=[[-w,-h,-d],[w,-h,-d],[w,h,-d],[-w,h,-d],[-w,-h,d],[w,-h,d],[w,h,d],[-w,h,d]]
         .map(([a,b,c])=>({x:x+a,y:y+b,z:z+c}));
       const faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]];
-      faces.forEach(f=>pushFace(f.map(i=>v[i]),node.getAttribute("fill")||"#3b82f6",node.getAttribute("stroke")||"#172554",num(node,"opacity",1)));
+      faces.forEach(f=>pushFace(f.map(i=>v[i]),node.getAttribute("fill")||"#3b82f6",node.getAttribute("stroke")||"#172554",num(node,"opacity",1),node.closest("draggable")));
     });
     this.querySelectorAll("sphere").forEach(node=>{
       const x=num(node,"x"),y=num(node,"y"),z=num(node,"z");
@@ -143,7 +151,7 @@ class S3DVG extends HTMLElement {
       for(let j=0;j<rings;j++) for(let i=0;i<segments;i++){
         const u0=i*2*Math.PI/segments,u1=(i+1)*2*Math.PI/segments;
         const v0=j*Math.PI/rings,v1=(j+1)*Math.PI/rings;
-        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity);
+        pushFace([point(u0,v0),point(u0,v1),point(u1,v1),point(u1,v0)],fill,stroke,opacity,node.closest("draggable"));
       }
     });
     this.querySelectorAll("cylinder").forEach(node=>{
@@ -158,10 +166,10 @@ class S3DVG extends HTMLElement {
       }
       for(let i=0;i<segments;i++){
         const next=(i+1)%segments;
-        pushFace([bottom[i],bottom[next],top[next],top[i]],fill,stroke,opacity);
+        pushFace([bottom[i],bottom[next],top[next],top[i]],fill,stroke,opacity,node.closest("draggable"));
       }
-      pushFace([...bottom].reverse(),fill,stroke,opacity);
-      pushFace(top,fill,stroke,opacity);
+      pushFace([...bottom].reverse(),fill,stroke,opacity,node.closest("draggable"));
+      pushFace(top,fill,stroke,opacity,node.closest("draggable"));
     });
     return objects;
   }
@@ -177,13 +185,20 @@ class S3DVG extends HTMLElement {
     const vb=this.svg.viewBox.baseVal,w=vb.width,h=vb.height;
     this.svg.replaceChildren();
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
+    this._dragOwners=[];
     for(const face of faces){
       const pts=face.vertices.map(p=>this._project(p,w,h));
       if(pts.some(p=>!p))continue;
-      this.svg.append(el("polygon",{
+      const attrs={
         points:pts.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "),
         fill:face.fill,stroke:face.stroke,"stroke-width":1.2,"stroke-linejoin":"round",opacity:face.opacity
-      }));
+      };
+      if(face.owner && face.owner.getAttribute("enabled")==="true") {
+        const index=this._dragOwners.push(face.owner)-1;
+        attrs["data-drag-index"]=index;
+        attrs.style="cursor:grab";
+      }
+      this.svg.append(el("polygon",attrs));
     }
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }

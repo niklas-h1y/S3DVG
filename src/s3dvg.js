@@ -427,10 +427,19 @@ class S3DVG extends HTMLElement {
     const pushFace=(vertices,fill,stroke,opacity=1,owner=null,source=null)=>{
       if(vertices.length<3)return;
       const localNormal=normalize(cross(sub(vertices[1],vertices[0]),sub(vertices[2],vertices[0])));
-      const imageNode=source?.id?[...this.querySelectorAll("s3d-image")].find(image=>image.getAttribute("target")?.replace(/^#/,"")===source.id):null;
-      const imageSide=imageNode?.getAttribute("side")||"all";
+      const sourceId=source?.getAttribute?.("id")||"";
+      const imageNode=source
+        ? [...this.querySelectorAll("s3d-image")].find(image=>{
+            const target=(image.getAttribute("target")||"").trim().replace(/^#/,"");
+            return target!==""&&target===sourceId;
+          }) || source.querySelector?.(":scope > s3d-image")
+        : null;
+      const imageSide=(imageNode?.getAttribute("side")||"all").toLowerCase();
       const sideForNormal=()=>[["front",localNormal.z],["back",-localNormal.z],["right",localNormal.x],["left",-localNormal.x],["bottom",localNormal.y],["top",-localNormal.y]].sort((a,b)=>b[1]-a[1])[0][0];
-      const texture=imageNode&&(imageSide==="all"||imageSide===sideForNormal())?{src:imageNode.getAttribute("src")||"",fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1)}:null;
+      const imageSrc=imageNode?.getAttribute("src")?.trim()||"";
+      const texture=imageNode&&imageSrc&&(imageSide==="all"||imageSide===sideForNormal())
+        ?{src:imageSrc,fit:imageNode.getAttribute("fit")||"cover",opacity:num(imageNode,"opacity",1)}
+        :null;
       if(owner) {
         // Apply nested group/pivotable transforms from the outermost parent inward.
         const chain=[];
@@ -785,9 +794,16 @@ class S3DVG extends HTMLElement {
         const x=Math.min(...xs),y=Math.min(...ys);
         const width=Math.max(1,Math.max(...xs)-x),height=Math.max(1,Math.max(...ys)-y);
         const preserve=item.texture.fit==="stretch"?"none":item.texture.fit==="contain"?"xMidYMid meet":"xMidYMid slice";
-        const image=el("image",{x,y,width,height,opacity:item.texture.opacity,"clip-path":`url(#${textureId})`,"preserveAspectRatio":preserve});
+        const image=el("image",{
+          x,y,width,height,opacity:item.texture.opacity,
+          "clip-path":`url(#${textureId})`,
+          preserveAspectRatio:preserve,
+          visibility:"visible",display:"inline","pointer-events":"none"
+        });
         image.setAttribute("href",item.texture.src);
         image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",item.texture.src);
+        image.addEventListener("error",()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:item.texture.src},bubbles:true})),{once:true});
+        image.addEventListener("load",()=>this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src:item.texture.src},bubbles:true})),{once:true});
         this.svg.append(image);
         const outline=el("polygon",{...attrs,fill:"none"});
         this.svg.append(outline);

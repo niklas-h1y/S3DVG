@@ -1,7 +1,7 @@
 /**
  * S3DVG — Scalable 3D Vector Graphics
  * A dependency-free, declarative 3D-to-SVG renderer.
- * v0.2.0 — core renderer, primitives and pointer-rotatable objects.
+ * v0.3.0 — nested groups and grab-to-rotate interaction.
  */
 const NS = "http://www.w3.org/2000/svg";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -93,27 +93,29 @@ class S3DVG extends HTMLElement {
       const rect=this.svg.getBoundingClientRect();
       const vb=this.svg.viewBox.baseVal;
       const scaleX=vb.width/rect.width, scaleY=vb.height/rect.height;
+      if(this.drag)return;
       this.drag={owner,x:e.clientX,y:e.clientY,scaleX,scaleY,pointerId:e.pointerId};
       this.svg.setPointerCapture(e.pointerId);
       this.svg.style.cursor="grabbing";
       e.preventDefault();
     });
     this.svg.addEventListener("pointermove",e=>{
-      if(!this.drag)return;
+      if(!this.drag || e.pointerId!==this.drag.pointerId)return;
       const d=this.drag, dx=(e.clientX-d.x)*d.scaleX, dy=(e.clientY-d.y)*d.scaleY;
       d.x=e.clientX; d.y=e.clientY;
-      // Horizontal pointer movement rotates around the vertical axis;
-      // vertical movement rotates around the horizontal axis.
-      d.owner.setAttribute("rotate-y",num(d.owner,"rotate-y")-dx*.7);
-      d.owner.setAttribute("rotate-x",num(d.owner,"rotate-x")-dy*.7);
+      // Grab-and-turn mapping: the object's visible surface follows the pointer.
+      d.owner.setAttribute("rotate-y",num(d.owner,"rotate-y")+dx*.55);
+      d.owner.setAttribute("rotate-x",num(d.owner,"rotate-x")-dy*.55);
       this.render();
     });
-    const end=()=>{
+    const end=e=>{
+      if(this.drag && e.pointerId!==undefined && e.pointerId!==this.drag.pointerId)return;
       this.drag=null;
       this.svg.style.cursor="";
     };
     this.svg.addEventListener("pointerup",end);
     this.svg.addEventListener("pointercancel",end);
+    this.svg.addEventListener("lostpointercapture",end);
   }
   _cameraFromMarkup() {
     const c=this.querySelector("camera");
@@ -135,11 +137,29 @@ class S3DVG extends HTMLElement {
     const pushFace=(vertices,fill,stroke,opacity=1,owner=null)=>{
       if(vertices.length<3)return;
       if(owner) {
-        const ox=num(owner,"x"), oy=num(owner,"y"), oz=num(owner,"z");
-        const orx=rad(num(owner,"rotate-x")), ory=rad(num(owner,"rotate-y")), orz=rad(num(owner,"rotate-z"));
-        vertices=vertices.map(p=>{
-          const local=rotate(p,orx,ory,orz);
-          return {x:local.x+ox,y:local.y+oy,z:local.z+oz};
+        // Apply nested group/pivotable transforms from the outermost parent inward.
+        const chain=[];
+        for(let parent=owner;parent && parent!==this;parent=parent.parentElement) {
+          if(parent.matches("pivotable, group"))chain.unshift(parent);
+        }
+        vertices=vertices.map(vertex=>{
+          let p={...vertex};
+          for(const node of chain) {
+            const isPivot=node.tagName.toLowerCase()==="pivotable";
+            let rx,ry,rz,tx,ty,tz;
+            if(isPivot) {
+              rx=rad(num(node,"rotate-x")); ry=rad(num(node,"rotate-y")); rz=rad(num(node,"rotate-z"));
+              tx=num(node,"x"); ty=num(node,"y"); tz=num(node,"z");
+            } else {
+              const translate=(node.getAttribute("translate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+              const rotation=(node.getAttribute("rotate")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+              [tx,ty,tz]=translate.length===3&&translate.every(Number.isFinite)?translate:[0,0,0];
+              [rx,ry,rz]=(rotation.length===3&&rotation.every(Number.isFinite)?rotation:[0,0,0]).map(rad);
+            }
+            p=rotate(p,rx,ry,rz);
+            p={x:p.x+tx,y:p.y+ty,z:p.z+tz};
+          }
+          return p;
         });
       }
       const world=vertices.map(p=>rotate(p,this.rotation.x,this.rotation.y,this.rotation.z));

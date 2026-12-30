@@ -750,7 +750,6 @@ class S3DVG extends HTMLElement {
     const faces=this._scene().sort((a,b)=>a.depth-b.depth);
     const textureDefs=el("defs");
     const textureGroups=new Map();
-    const textureOutlines=[];
     let textureIndex=0;
     this._dragOwners=[];
     for(const item of faces){
@@ -787,53 +786,36 @@ class S3DVG extends HTMLElement {
         attrs["data-drag-index"]=index;
         attrs.style="cursor:grab";
       }
-      this.svg.append(el("polygon",attrs));
+      const polygon=el("polygon",attrs);
+      this.svg.append(polygon);
       if(item.texture?.src){
         const key=item.texture.groupKey||item.texture.src;
         let group=textureGroups.get(key);
         if(!group){
-          group={src:item.texture.src,fit:item.texture.fit,opacity:item.texture.opacity,polygons:[],xs:[],ys:[],depth:item.depth};
+          group={src:item.texture.src,fit:item.texture.fit,opacity:item.texture.opacity,xs:[],ys:[],faces:[]};
           textureGroups.set(key,group);
         }
-        group.polygons.push(pointString);
         group.xs.push(...pts.map(p=>p.x));group.ys.push(...pts.map(p=>p.y));
-        group.depth=Math.max(group.depth,item.depth);
-        textureOutlines.push(attrs);
+        group.faces.push(polygon);
       }
     }
-    // Exactly one SVG image is emitted per s3d-image element and directional side.
-    // All projected triangles for that side are combined into one compound clip path.
-    // A sphere or dense mesh therefore never creates one image per triangle.
-    const orderedTextureGroups=[...textureGroups.values()].sort((a,b)=>a.depth-b.depth);
-    for(const group of orderedTextureGroups){
-      const textureId=`s3dvg-clip-${textureIndex++}`;
-      const clip=el("clipPath",{id:textureId,clipPathUnits:"userSpaceOnUse"});
-      // Keep one image element per directional group, but use individual
-      // polygon clip primitives. This avoids compound-path fill-rule edge cases.
-      for(const points of group.polygons){
-        const coords=points.trim().split(/\s+/).map(pair=>pair.split(",").map(Number));
-        if(coords.length<3||coords.some(pair=>pair.length!==2||!pair.every(Number.isFinite)))continue;
-        clip.append(el("polygon",{points:coords.map(([px,py])=>`${px},${py}`).join(" ")}));
-      }
-      if(!clip.childNodes.length)continue;
-      textureDefs.append(clip);
+    // Shared patterns keep the six-image-per-side limit while each textured
+    // face remains in painter order, allowing nearer geometry to occlude it.
+    for(const group of textureGroups.values()){
+      const textureId=`s3dvg-pattern-${textureIndex++}`;
       const x=Math.min(...group.xs),y=Math.min(...group.ys);
       const width=Math.max(1,Math.max(...group.xs)-x),height=Math.max(1,Math.max(...group.ys)-y);
       const preserve=group.fit==="stretch"?"none":group.fit==="contain"?"xMidYMid meet":"xMidYMid slice";
-      const image=el("image",{
-        x,y,width,height,opacity:group.opacity,
-        "clip-path":`url(#${textureId})`,
-        preserveAspectRatio:preserve,
-        visibility:"visible",display:"inline","pointer-events":"none"
-      });
+      const pattern=el("pattern",{id:textureId,patternUnits:"userSpaceOnUse",patternContentUnits:"userSpaceOnUse",x,y,width,height});
+      const image=el("image",{x,y,width,height,opacity:group.opacity,preserveAspectRatio:preserve,visibility:"visible",display:"inline","pointer-events":"none"});
       image.setAttribute("href",group.src);
       image.setAttributeNS("http://www.w3.org/1999/xlink","xlink:href",group.src);
       image.addEventListener("error",()=>this.dispatchEvent(new CustomEvent("s3dvg-image-error",{detail:{src:group.src},bubbles:true})),{once:true});
       image.addEventListener("load",()=>this.dispatchEvent(new CustomEvent("s3dvg-image-load",{detail:{src:group.src},bubbles:true})),{once:true});
-      this.svg.append(image);
+      pattern.append(image);
+      textureDefs.append(pattern);
+      for(const face of group.faces)face.setAttribute("fill",`url(#${textureId})`);
     }
-    // Restore crisp polygon borders above the grouped image overlays.
-    for(const attrs of textureOutlines)this.svg.append(el("polygon",{...attrs,fill:"none"}));
     if(textureDefs.childNodes.length)this.svg.prepend(textureDefs);
     this.dispatchEvent(new CustomEvent("s3dvg-render",{bubbles:true}));
   }

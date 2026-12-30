@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>S3DVG — Möbius Strip</title>
+  <title>S3DVG — Heightmap Surface</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -25,27 +25,24 @@
 </head>
 <body>
 <main>
-  <h1>Möbius Strip</h1>
-  <p>Drag to rotate. Scroll or pinch to zoom.</p>
+  <h1>Procedural Heightmap Surface</h1>
+  <p>A 3D terrain generated from y = f(x, z). Drag to rotate; scroll or pinch to zoom.</p>
 
   <s3d-vg width="860" height="620" background="#080d1b">
-    <s3d-camera x="0" y="0" z="360" fov="50"></s3d-camera>
-    <light type="ambient" intensity="0.55"></light>
-    <light type="directional" x="-1" y="-1" z="1" intensity="0.75"></light>
+    <s3d-camera x="0" y="-115" z="390" fov="48"></s3d-camera>
+    <light type="ambient" intensity="0.5"></light>
+    <light type="directional" x="-1" y="-1" z="1" intensity="0.85"></light>
 
     <pivotable enabled="true" allow-rotate="true" allow-zoom="true" allow-pan="true">
-      <culling enabled="false"></culling>
       <s3d-math
-        mode="parametric"
-        x="(80 + v * Math.cos(u / 2)) * Math.cos(u)"
-        y="v * Math.sin(u / 2)"
-        z="(80 + v * Math.cos(u / 2)) * Math.sin(u)"
-        u-range="0 6.283185307179586"
-        v-range="-30 30"
-        steps="64 12"
-        fill="#8b5cf6"
-        stroke="#ddd6fe"
-        stroke-width="1">
+        mode="surface"
+        x-range="-120 120"
+        z-range="-120 120"
+        steps="56 56"
+        y="22 * Math.sin(x / 22) * Math.cos(z / 25) + 10 * Math.cos(Math.sqrt(x*x + z*z) / 18)"
+        fill="#16a085"
+        stroke="#a7f3d0"
+        stroke-width="0.55">
       </s3d-math>
     </pivotable>
   </s3d-vg>

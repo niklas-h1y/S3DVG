@@ -100,7 +100,7 @@ class S3DVG extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({mode:"open"});
-    this.camera={x:0,y:0,z:420,fov:45,projection:"perspective"};
+    this.camera={x:0,y:0,z:420,fov:45,projection:"perspective",tx:0,ty:0,tz:0,orbit:false};
     this.rotation={x:rad(-18),y:rad(28),z:0};
     this.drag=null;
     this._dragOwners=[];
@@ -204,8 +204,10 @@ class S3DVG extends HTMLElement {
     this.svg.addEventListener("pointerdown",e=>{
       const owner=ownerFromEvent(e);
       if(this._pointers.size===0){
-        if(!owner || owner.getAttribute("enabled")!=="true")return;
-        this._activeOwner=owner;
+        const camera=this.querySelector("s3d-camera");
+        const orbit=!owner&&camera?.getAttribute("orbit")==="true";
+        if(!orbit&&(!owner || owner.getAttribute("enabled")!=="true"))return;
+        this._activeOwner=orbit?null:owner;
       } else if(!this._activeOwner || e.target!==this.svg && !owner) {
         // The second finger may land on an empty part of the same model canvas.
         if(e.pointerType==="mouse")return;
@@ -217,7 +219,8 @@ class S3DVG extends HTMLElement {
         beginGesture();
       } else {
         const scale=viewScale();
-        this.drag={owner:this._activeOwner,x:e.clientX,y:e.clientY,scaleX:scale.x,scaleY:scale.y,pointerId:e.pointerId};
+        const cameraOrbit=!this._activeOwner&&this.camera.orbit;
+        this.drag={owner:this._activeOwner,cameraOrbit,x:e.clientX,y:e.clientY,scaleX:scale.x,scaleY:scale.y,pointerId:e.pointerId};
         this.svg.style.cursor="grabbing";
       }
       e.preventDefault();
@@ -247,13 +250,23 @@ class S3DVG extends HTMLElement {
         e.preventDefault();
         return;
       }
-      if(this.drag && e.pointerId===this.drag.pointerId && permitted(this.drag.owner,"rotate")){
+      if(this.drag && e.pointerId===this.drag.pointerId){
         const d=this.drag,dx=(e.clientX-d.x)*d.scaleX,dy=(e.clientY-d.y)*d.scaleY;
         d.x=e.clientX;d.y=e.clientY;
-        d.owner.setAttribute("rotate-y",num(d.owner,"rotate-y")+dx*.55);
-        d.owner.setAttribute("rotate-x",num(d.owner,"rotate-x")-dy*.55);
-        this.render();
-        e.preventDefault();
+        if(d.cameraOrbit){
+          const c=this.camera,ox=c.x-c.tx,oy=c.y-c.ty,oz=c.z-c.tz;
+          const radius=Math.max(1,Math.hypot(ox,oy,oz));
+          const yaw=Math.atan2(ox,oz)-dx*.005;
+          const pitch=clamp(Math.asin(clamp(oy/radius,-1,1))-dy*.005,-1.48,1.48);
+          c.x=c.tx+radius*Math.sin(yaw)*Math.cos(pitch);
+          c.y=c.ty+radius*Math.sin(pitch);
+          c.z=c.tz+radius*Math.cos(yaw)*Math.cos(pitch);
+          this.render();e.preventDefault();
+        } else if(permitted(d.owner,"rotate")){
+          d.owner.setAttribute("rotate-y",num(d.owner,"rotate-y")+dx*.55);
+          d.owner.setAttribute("rotate-x",num(d.owner,"rotate-x")-dy*.55);
+          this.render();e.preventDefault();
+        }
       }
     });
     const end=e=>{
@@ -273,7 +286,7 @@ class S3DVG extends HTMLElement {
     this.svg.addEventListener("lostpointercapture",end);
     this.svg.addEventListener("wheel",e=>{
       const owner=ownerFromEvent(e)||this._activeOwner;
-      if(!permitted(owner,"zoom"))return;
+      if(!permitted(owner,"zoom")&&!this.camera.orbit)return;
       this.camera.z=clamp(this.camera.z*Math.exp(e.deltaY*.001),100,2400);
       this.render();
       e.preventDefault();
@@ -362,6 +375,9 @@ class S3DVG extends HTMLElement {
     this.camera.x=num(c,"x",0); this.camera.y=num(c,"y",0);
     this.camera.z=num(c,"z",420); this.camera.fov=num(c,"fov",45);
     this.camera.projection=c.getAttribute("projection")||"perspective";
+    const target=(c.getAttribute("look-at")||"0 0 0").trim().split(/[ ,]+/).map(Number);
+    [this.camera.tx,this.camera.ty,this.camera.tz]=target.length===3&&target.every(Number.isFinite)?target:[0,0,0];
+    this.camera.orbit=c.getAttribute("orbit")==="true";
   }
   _scene() {
     const objects=[];
@@ -655,11 +671,17 @@ class S3DVG extends HTMLElement {
     return objects;
   }
   _project(p,w,h) {
-    const x=p.x-this.camera.x, y=p.y-this.camera.y, z=this.camera.z-p.z;
-    if(z<=1)return null;
-    if(this.camera.projection==="orthographic")return {x:w/2+x,y:h/2+y};
-    const focal=(h/2)/Math.tan(rad(this.camera.fov)/2);
-    return {x:w/2+x*focal/z,y:h/2+y*focal/z};
+    const c=this.camera,forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.z});
+    const right=normalize(cross({x:0,y:-1,z:0},forward));
+    const down=normalize(cross(right,forward));
+    const delta={x:p.x-c.x,y:p.y-c.y,z:p.z-c.z};
+    const x=delta.x*right.x+delta.y*right.y+delta.z*right.z;
+    const y=delta.x*down.x+delta.y*down.y+delta.z*down.z;
+    const depth=delta.x*forward.x+delta.y*forward.y+delta.z*forward.z;
+    if(depth<=1)return null;
+    if(c.projection==="orthographic")return {x:w/2+x,y:h/2+y};
+    const focal=(h/2)/Math.tan(rad(c.fov)/2);
+    return {x:w/2+x*focal/depth,y:h/2+y*focal/depth};
   }
   toSVG() {
     if(!this.svg)return "";

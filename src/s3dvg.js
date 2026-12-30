@@ -1152,7 +1152,7 @@ class S3DVG extends HTMLElement {
       if(kind==="text")node.textContent="";
       return node;
     };
-    const c=this.camera,forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.c});
+    const c=this.camera,forward=normalize({x:c.tx-c.x,y:c.ty-c.y,z:c.tz-c.z});
     const upReference=Math.abs(forward.y)>.999?{x:0,y:0,z:1}:{x:0,y:-1,z:0};
     const right=normalize(cross(upReference,forward));
     const down=normalize(cross(right,forward));

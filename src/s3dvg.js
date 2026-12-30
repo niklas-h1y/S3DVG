@@ -226,11 +226,42 @@ class S3DVG extends HTMLElement {
       const front=raw.map(([px,py])=>({x:x+px,y:y+py,z:z+half}));
       const back=raw.map(([px,py])=>({x:x+px,y:y+py,z:z-half}));
       const owner=node.closest("pivotable");
-      pushFace(front,fill,stroke,opacity,owner,node);
-      pushFace([...back].reverse(),fill,stroke,opacity,owner,node);
+      const bevel=Math.max(0,Math.min(num(node,"bevel",0),depth/2));
+      const segments=Math.round(clamp(num(node,"bevel-segments",3),1,12));
+      const center=raw.reduce((a,p)=>({x:a.x+p[0]/raw.length,y:a.y+p[1]/raw.length}),{x:0,y:0});
+      const contour=(scale,faceZ)=>raw.map(([px,py])=>({
+        x:x+center.x+(px-center.x)*scale,
+        y:y+center.y+(py-center.y)*scale,
+        z:z+faceZ
+      }));
+      // Side walls remain full size; layered inset contours create a segmented bevel.
       for(let i=0;i<raw.length;i++){
         const next=(i+1)%raw.length;
         pushFace([back[i],back[next],front[next],front[i]],fill,stroke,opacity,owner,node);
+      }
+      if(bevel>0){
+        const inset=Math.max(.05,1-bevel/Math.max(1,Math.min(...raw.map(p=>Math.hypot(p[0]-center.x,p[1]-center.y)))));
+        let previousFront=front,previousBack=back;
+        for(let step=1;step<=segments;step++){
+          const t=step/segments;
+          const eased=Math.sin(t*Math.PI/2);
+          const scale=1-(1-inset)*eased;
+          const zOffset=half-bevel*t;
+          const nextFront=contour(scale,zOffset);
+          const nextBack=contour(scale,-zOffset);
+          for(let i=0;i<raw.length;i++){
+            const next=(i+1)%raw.length;
+            pushFace([previousFront[i],previousFront[next],nextFront[next],nextFront[i]],fill,stroke,opacity,owner,node);
+            pushFace([previousBack[next],previousBack[i],nextBack[i],nextBack[next]],fill,stroke,opacity,owner,node);
+          }
+          previousFront=nextFront;
+          previousBack=nextBack;
+        }
+        pushFace(previousFront,fill,stroke,opacity,owner,node);
+        pushFace([...previousBack].reverse(),fill,stroke,opacity,owner,node);
+      } else {
+        pushFace(front,fill,stroke,opacity,owner,node);
+        pushFace([...back].reverse(),fill,stroke,opacity,owner,node);
       }
     });
     return objects;

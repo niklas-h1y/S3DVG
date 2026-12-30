@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>S3DVG — Interactive 3D Vector Graphics</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b1020;color:#e5e7eb;font:16px/1.5 system-ui,sans-serif}
+    main{max-width:1000px;margin:auto;padding:48px 24px}h1{font-size:clamp(2rem,5vw,3.5rem);line-height:1.05;margin:0 0 12px}
+    p{color:#aab4c8;max-width:65ch}.stage{margin-top:28px;padding:16px;background:#111a2e;border:1px solid #26334e;border-radius:16px}
+    s3dvg{display:block;width:100%}.hint{font-size:.875rem;color:#91a0b9}
+    code{color:#93c5fd}
+  </style>
+</head>
+<body>
+<main>
+  <h1>3D graphics.<br>Written like HTML.</h1>
+  <p>S3DVG is a tiny, dependency-free 3D renderer that turns declarative markup into interactive SVG. Drag to orbit and scroll to zoom.</p>
+  <div class="stage">
+    <s3dvg width="900" height="600" controls="orbit" background="#111a2e">
+      <camera x="0" y="0" z="520" fov="48" projection="perspective"></camera>
+      <light type="ambient" intensity=".32"></light>
+      <light type="directional" x="-120" y="-180" z="220" intensity=".95"></light>
+      <cube x="0" y="0" z="0" width="180" height="180" depth="180" fill="#3b82f6" stroke="#bfdbfe"></cube>
+      <cube x="-190" y="85" z="-35" width="70" height="70" depth="70" fill="#14b8a6"></cube>
+      <cube x="190" y="-85" z="30" width="90" height="90" depth="90" fill="#f97316"></cube>
+    </s3dvg>
+  </div>
+  <p class="hint">Tip: drag inside the scene to rotate. Use the mouse wheel or trackpad to zoom.</p>
+</main>
+<script type="module" src="./src/s3dvg.js"></script>
+</body>
+</html>

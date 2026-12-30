@@ -658,30 +658,38 @@ class S3DVG extends HTMLElement {
         const xSteps=Math.round(clamp(stepValues[0],2,240));
         const zSteps=Math.round(clamp(stepValues[1]??stepValues[0],2,240));
         const expression=node.getAttribute("y")||"0";
-        let evaluate;
-        try{
-          evaluate=new Function("x","z","Math",'"use strict"; return ('+expression+');');
-        }catch(error){
-          this._diag("error","Invalid s3d-math surface expression",{expression,error:String(error)});
-          return;
-        }
-        const grid=[];
-        try{
-          for(let i=0;i<=xSteps;i++){
-            const x=xRange[0]+(xRange[1]-xRange[0])*i/xSteps;
-            const row=[];
-            for(let j=0;j<=zSteps;j++){
-              const z=zRange[0]+(zRange[1]-zRange[0])*j/zSteps;
-              const y=Number(evaluate(x,z,Math));
-              if(!Number.isFinite(y))throw new Error("Expression returned a non-finite height");
-              row.push({x,y,z});
-            }
-            grid.push(row);
+        const signature=JSON.stringify([expression,xRange,zRange,xSteps,zSteps]);
+        this._mathGeometryCache??=new WeakMap();
+        let cached=this._mathGeometryCache.get(node);
+        if(!cached||cached.signature!==signature){
+          let evaluate;
+          try{
+            evaluate=new Function("x","z","Math",'"use strict"; return ('+expression+');');
+          }catch(error){
+            this._diag("error","Invalid s3d-math surface expression",{expression,error:String(error)});
+            return;
           }
-        }catch(error){
-          this._diag("error","s3d-math surface evaluation failed",{expression,error:String(error)});
-          return;
+          const grid=[];
+          try{
+            for(let i=0;i<=xSteps;i++){
+              const x=xRange[0]+(xRange[1]-xRange[0])*i/xSteps;
+              const row=[];
+              for(let j=0;j<=zSteps;j++){
+                const z=zRange[0]+(zRange[1]-zRange[0])*j/zSteps;
+                const y=Number(evaluate(x,z,Math));
+                if(!Number.isFinite(y))throw new Error("Expression returned a non-finite height");
+                row.push({x,y,z});
+              }
+              grid.push(row);
+            }
+          }catch(error){
+            this._diag("error","s3d-math surface evaluation failed",{expression,error:String(error)});
+            return;
+          }
+          cached={signature,grid};
+          this._mathGeometryCache.set(node,cached);
         }
+        const grid=cached.grid;
         const fill=node.getAttribute("fill")||"#8b5cf6";
         const stroke=node.getAttribute("stroke")||"none";
         const opacity=num(node,"opacity",1);
